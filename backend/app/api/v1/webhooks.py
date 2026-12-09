@@ -1,0 +1,172 @@
+"""Provider webhooks: signature-verified, deduplicated, digest-only storage.
+
+Raw payloads are never stored — only their SHA-256 digest plus an
+allowlisted redacted copy (Phase 8.1; docs/Security.md §3).
+"""
+
+import hashlib
+import hmac
+import json
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.errors import ApiError
+from app.config import get_settings
+from app.database import get_db
+from app.integrations.payments.port import PaymentTransferResult
+from app.models import PaymentAttempt, WebhookEvent
+from app.services import execution_service, kyc_service
+
+router = APIRouter(prefix="/webhooks", tags=["webhooks"])
+
+
+def _secret_for(provider: str) -> str:
+    settings = get_settings()
+    if provider == "paystack":
+        return settings.paystack_secret_key or settings.webhook_secret
+    if provider == "dojah":
+        return settings.dojah_secret_key or settings.webhook_secret
+    return settings.webhook_secret
+
+
+def _verify_signature(provider: str, raw: bytes, signature: str | None) -> bool:
+    secret = _secret_for(provider)
+    if not secret or not signature:
+        return False
+    candidates = [
+        hmac.new(secret.encode(), raw, hashlib.sha512).hexdigest(),
+        hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest(),
+    ]
+    return any(hmac.compare_digest(signature.lower(), c) for c in candidates)
+
+
+def _signature_of(request: Request) -> str | None:
+    for header in ("x-paystack-signature", "x-webhook-signature", "x-signature"):
+        value = request.headers.get(header)
+        if value:
+            return value
+    return None
+
+
+def _store_event(
+    db: Session,
+    *,
+    provider: str,
+    event_id: str,
+    event_type: str | None,
+    raw: bytes,
+    redacted: dict,
+) -> WebhookEvent | None:
+    """Returns None when this (provider, event_id) was already processed."""
+    existing = db.scalar(
+        select(WebhookEvent).where(
+            WebhookEvent.provider == provider,
+            WebhookEvent.provider_event_id == event_id,
+        )
+    )
+    if existing is not None:
+        return None
+    event = WebhookEvent(
+        provider=provider,
+        provider_event_id=event_id,
+        event_type=event_type,
+        payload_reference=hashlib.sha256(raw).hexdigest(),
+        redacted_payload=redacted,
+        signature_verified=True,
+        processing_status="received",
+    )
+    db.add(event)
+    db.flush()
+    return event
+
+
+def _normalize_payment_status(raw: str | None) -> str:
+    value = (raw or "").lower()
+    if value in ("success", "succeeded", "completed", "approved", "paid"):
+        return "success"
+    if value in ("failed", "failure", "declined", "error", "reversed"):
+        return "failed"
+    return "pending"
+
+
+@router.post("/payments/{provider}")
+async def payment_webhook(provider: str, request: Request, db: Session = Depends(get_db)):
+    if not _secret_for(provider):
+        raise ApiError(503, "PROVIDER_ERROR", "Webhook endpoint is not configured.")
+    raw = await request.body()
+    if not _verify_signature(provider, raw, _signature_of(request)):
+        raise ApiError(403, "FORBIDDEN", "Invalid webhook signature.")
+    try:
+        payload = json.loads(raw or b"{}")
+    except json.JSONDecodeError:
+        raise ApiError(400, "VALIDATION_ERROR", "Invalid JSON payload.")
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    event_id = str(
+        payload.get("event_id") or payload.get("id") or data.get("id") or data.get("reference") or ""
+    )
+    reference = str(
+        data.get("reference") or payload.get("provider_reference") or payload.get("reference") or ""
+    )
+    if not event_id or not reference:
+        raise ApiError(400, "VALIDATION_ERROR", "Webhook payload is missing identifiers.")
+    status = _normalize_payment_status(str(data.get("status") or payload.get("status") or ""))
+    event = _store_event(
+        db, provider=provider, event_id=event_id,
+        event_type=str(payload.get("event") or payload.get("event_type") or ""),
+        raw=raw,
+        redacted={"provider_reference": reference, "status": status},
+    )
+    if event is None:
+        return {"received": True, "duplicate": True}
+    attempt = db.scalar(
+        select(PaymentAttempt)
+        .where(PaymentAttempt.provider_reference == reference)
+        .order_by(PaymentAttempt.attempt_number.desc())
+        .limit(1)
+    )
+    if attempt is not None:
+        execution_service.apply_payment_result(
+            db, attempt, PaymentTransferResult(status=status, provider_reference=reference)
+        )
+        event.processing_status = "processed"
+    else:
+        event.processing_status = "ignored_unknown_reference"
+    db.commit()
+    return {"received": True, "duplicate": False}
+
+
+@router.post("/kyc/{provider}")
+async def kyc_webhook(provider: str, request: Request, db: Session = Depends(get_db)):
+    if not _secret_for(provider):
+        raise ApiError(503, "PROVIDER_ERROR", "Webhook endpoint is not configured.")
+    raw = await request.body()
+    if not _verify_signature(provider, raw, _signature_of(request)):
+        raise ApiError(403, "FORBIDDEN", "Invalid webhook signature.")
+    try:
+        payload = json.loads(raw or b"{}")
+    except json.JSONDecodeError:
+        raise ApiError(400, "VALIDATION_ERROR", "Invalid JSON payload.")
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    event_id = str(payload.get("event_id") or payload.get("id") or data.get("id") or "")
+    reference = str(
+        data.get("reference") or payload.get("provider_reference") or payload.get("reference") or ""
+    )
+    if not event_id or not reference:
+        raise ApiError(400, "VALIDATION_ERROR", "Webhook payload is missing identifiers.")
+    raw_status = str(data.get("status") or payload.get("status") or "")
+    event = _store_event(
+        db, provider=provider, event_id=event_id,
+        event_type=str(payload.get("event") or payload.get("event_type") or ""),
+        raw=raw,
+        redacted={"provider_reference": reference, "status": kyc_service.normalize_status(raw_status)},
+    )
+    if event is None:
+        return {"received": True, "duplicate": True}
+    handled = kyc_service.handle_webhook(
+        db, provider_name=provider, provider_reference=reference, raw_status=raw_status
+    )
+    event.processing_status = "processed" if handled else "ignored_unknown_reference"
+    db.commit()
+    return {"received": True, "duplicate": False}
