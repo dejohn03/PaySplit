@@ -3,14 +3,36 @@
 Run: uvicorn app.main:app --reload --port 8000 (from the backend/ directory)
 """
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+import uuid
+from contextlib import asynccontextmanager
 
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
+
+from app.api.errors import ApiError
+from app.api.v1.router import router as api_v1_router
 from app.config import get_settings
+from app.security.rate_limit import limiter
 
 settings = get_settings()
 
-app = FastAPI(title="PaySplit API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app_: FastAPI):
+    if settings.enable_scheduler:
+        from app.scheduler.runner import shutdown_scheduler, start_scheduler
+
+        start_scheduler()
+        yield
+        shutdown_scheduler()
+    else:
+        yield
+
+
+app = FastAPI(title="PaySplit API", version="0.1.0", lifespan=lifespan)
+app.state.limiter = limiter
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,6 +41,23 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
+
+
+@app.exception_handler(ApiError)
+async def api_error_handler(_request: Request, exc: ApiError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content=exc.to_body())
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+    error = ApiError(400, "VALIDATION_ERROR", "The request payload is invalid.")
+    return JSONResponse(status_code=400, content=error.to_body())
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(_request: Request, _exc: RateLimitExceeded) -> JSONResponse:
+    error = ApiError(429, "RATE_LIMITED", "Too many requests; please retry shortly.")
+    return JSONResponse(status_code=429, content=error.to_body())
 
 
 @app.get("/", tags=["health"])
@@ -38,3 +77,6 @@ def root() -> dict[str, str]:
 def health() -> dict[str, str]:
     """Unversioned root health check for platform probes (docs/API-Documentation.md §7)."""
     return {"status": "ok", "environment": settings.environment}
+
+
+app.include_router(api_v1_router, prefix="/api/v1")
