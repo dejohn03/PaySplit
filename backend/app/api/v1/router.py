@@ -2,7 +2,19 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import auth, beneficiaries, income, split_rules, users, wallets
+from app.api.v1 import (
+    auth,
+    beneficiaries,
+    executions,
+    income,
+    internal,
+    kyc,
+    operations,
+    split_rules,
+    users,
+    wallets,
+    webhooks,
+)
 
 router = APIRouter()
 router.include_router(auth.router)
@@ -11,3 +23,8 @@ router.include_router(wallets.router)
 router.include_router(beneficiaries.router)
 router.include_router(income.router)
 router.include_router(split_rules.router)
+router.include_router(executions.router)
+router.include_router(internal.router)
+router.include_router(operations.router)
+router.include_router(kyc.router)
+router.include_router(webhooks.router)
