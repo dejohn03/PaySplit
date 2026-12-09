@@ -21,7 +21,7 @@ def test_send_email_noops_without_brevo_key(monkeypatch):
 
 
 def test_send_email_posts_brevo_payload(monkeypatch):
-    monkeypatch.setattr(get_settings(), "brevo_api_key", "xkeysib-test")
+    monkeypatch.setattr(get_settings(), "brevo_api_key", "test-api-key")
     monkeypatch.setattr(get_settings(), "email_from", "payees@verified.example")
     captured = {}
 
@@ -34,7 +34,7 @@ def test_send_email_posts_brevo_payload(monkeypatch):
     monkeypatch.setattr(sender.httpx, "post", fake_post)
     assert sender.send_email("ada@example.com", "Verify", "Open the link") is True
     assert captured["url"] == "https://api.brevo.com/v3/smtp/email"
-    assert captured["headers"]["api-key"] == "xkeysib-test"
+    assert captured["headers"]["api-key"] == "test-api-key"
     assert captured["json"]["sender"] == {"email": "payees@verified.example"}
     assert captured["json"]["to"] == [{"email": "ada@example.com"}]
     assert captured["json"]["subject"] == "Verify"
