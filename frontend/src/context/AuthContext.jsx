@@ -11,7 +11,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let cancelled = false;
     const previewParams = new URLSearchParams(window.location.search);
-    if (import.meta.env.DEV && (previewParams.get("figmaPreview") === "1" || previewParams.get("preview") === "welcome" || previewParams.get("transactionsPreview") === "1")) {
+    if (import.meta.env.DEV && (previewParams.get("figmaPreview") === "1" || previewParams.get("preview") === "welcome" || previewParams.get("transactionsPreview") === "1" || previewParams.get("destinationsPreview") === "1")) {
       setUser({ id: "figma-preview-user", full_name: "Paul Clarke", email: "paul@example.test" });
       setLoading(false);
       return () => { cancelled = true; };

@@ -1,22 +1,78 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Bell, ChevronLeft, ChevronRight, Plus, Search, ShieldCheck, Wallet } from "lucide-react";
 
 import { EmptyState, ErrorBox, Field, Loading, PageHeader, StatusBadge } from "../components/common";
 import { beneficiariesApi, walletsApi } from "../services/api";
 
+const PREVIEW_WALLETS = [
+  { id: "trip", name: "Dec Trip Fund", category: "Vacation", balance: "₦220,000", target: "₦50,000", progress: 30, accent: "green" },
+  { id: "emergency", name: "Emergency Buffer", category: "Emergency", balance: "₦220,000", target: "₦50,000", progress: 75, accent: "orange" },
+  { id: "wealth", name: "Wealth Pocket", category: "Investment", balance: "₦220,000", target: "₦50,000", progress: 80, accent: "purple" },
+];
+const PREVIEW_ACTIVITY = [
+  { ref: "PAY-20251025-0001", destination: "Dec Trip Fund Wallet", category: "Savings", direction: "out", amount: "-₦50,000" },
+  { ref: "PAY-20251025-0002", destination: "Emergency Buffer Wallet", category: "Emergency", direction: "out", amount: "-₦50,000" },
+  { ref: "PAY-20251025-0003", destination: "Dec Trip Fund Wallet", category: "Savings", direction: "out", amount: "-₦50,000" },
+  { ref: "PAY-20251025-0004", destination: "Emergency Buffer Wallet", category: "Emergency", direction: "out", amount: "-₦50,000" },
+  { ref: "PAY-20251025-0005", destination: "Split from Salary", category: "Salary", direction: "in", amount: "+₦50,000" },
+];
+
+function DestinationsReferencePreview({ initialTab = "Wallets" }) {
+  const isReferencePreview = import.meta.env.DEV;
+  const [filter, setFilter] = useState("All");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [wallets, setWallets] = useState(PREVIEW_WALLETS);
+  const [progress, setProgress] = useState(Object.fromEntries(PREVIEW_WALLETS.map((wallet) => [wallet.id, wallet.progress])));
+  const [createOpen, setCreateOpen] = useState(false);
+  const [walletName, setWalletName] = useState("");
+  const [message, setMessage] = useState("");
+  const rows = PREVIEW_ACTIVITY.filter((row) => (filter === "All" || (filter === "Money in" ? row.direction === "in" : row.direction === "out")) && `${row.ref} ${row.destination} ${row.category}`.toLowerCase().includes(search.toLowerCase()));
+  function createWallet(event) {
+    event.preventDefault();
+    const wallet = { id: `custom-${Date.now()}`, name: walletName || "New Wallet", category: "Savings", balance: "₦0", target: "No target", progress: 0, accent: "green" };
+    setWallets((current) => [wallet, ...current]); setProgress((current) => ({ ...current, [wallet.id]: 0 })); setWalletName(""); setCreateOpen(false); setMessage("Wallet created.");
+    window.setTimeout(() => setMessage(""), 1800);
+  }
+  function exportActivity() {
+    const csv = [["Reference","Destination","Category","Date","Status","Amount"], ...rows.map((row) => [row.ref,row.destination,row.category,"Nov 21, 2025 12:00PM","Success",row.amount])].map((line) => line.map((cell) => `"${String(cell).replaceAll('"','""')}"`).join(",")).join("\n");
+    const anchor=document.createElement("a");anchor.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));anchor.download="wallet-activity.csv";anchor.click();URL.revokeObjectURL(anchor.href);
+  }
+  const isWallets = initialTab === "Wallets";
+  return <div className="dest-reference-screen">
+    <div className="dest-reference-caption">Destinations</div>
+    <header className="dest-reference-nav"><Link className="dest-reference-brand" to="/dashboard?setup-dashboard=1"><img src="/paysplit-mark.png" alt=""/><b>Paysplit</b></Link><nav aria-label="Main navigation"><Link to="/dashboard?setup-dashboard=1">Dashboard</Link><Link to="/transactions?transactionsPreview=1">Transactions</Link><Link className="active" to="/wallets?destinationsPreview=1">Destination</Link><Link to="/rules">Split Rules</Link></nav><div className="dest-reference-tools"><button aria-label="Search" onClick={()=>document.querySelector(".dest-activity-search input")?.focus()}><Search/></button><button aria-label="Notifications"><Bell/></button><button className="dest-reference-user" aria-label="Paul Clarke profile"><img src="/profile-avatar-reference.png" alt=""/><span>Paul</span></button></div></header>
+    <main className="dest-reference-main">
+      <div className="dest-reference-page-heading"><div><h1>Destinations</h1><div><Link to="/dashboard?setup-dashboard=1">Dashboard</Link><span>›</span><b>Destinations</b></div></div></div>
+      <nav className="dest-tabs" aria-label="Destination type"><div className="dest-tab-links"><Link className={isWallets?"active":""} to="/wallets?destinationsPreview=1">Wallets</Link><Link className={!isWallets?"active":""} to="/beneficiaries?destinationsPreview=1">Beneficiary</Link></div><button className="dest-create-button" type="button" onClick={()=>setCreateOpen(true)}><Plus/>Create Wallet</button></nav>
+      {isWallets ? <div className="dest-wallet-cards">{wallets.slice(0,3).map((wallet,index)=><article className={`dest-wallet-card is-${wallet.accent}`} key={wallet.id}><div className="dest-wallet-card-head"><span className="dest-wallet-icon">{index===1?<ShieldCheck/>:<Wallet/>}</span><span className="dest-wallet-name"><b>{wallet.name}</b><small>{wallet.category}</small></span><strong>{wallet.balance}</strong></div><div className="dest-target-line"><span>Target {wallet.target}</span><b>{progress[wallet.id]||0}%</b></div><input className="dest-wallet-range" aria-label={`${wallet.name} target progress`} type="range" min="0" max="100" value={progress[wallet.id]||0} onChange={(event)=>setProgress((current)=>({...current,[wallet.id]:Number(event.target.value)}))}/><footer><span>Created&nbsp; Dec 23, 2025</span><Link to="/wallets">View wallet <ChevronRight/></Link></footer></article>)}</div> : <div className="dest-wallet-cards">{["Funke Adebayo","Glory Adebayo","Daniel Taylor Nelson"].map((name,index)=><article className={`dest-wallet-card is-${["green","orange","purple"][index]}`} key={name}><div className="dest-wallet-card-head"><span className="dest-wallet-icon"><ArrowUpRight/></span><span className="dest-wallet-name"><b>{name}</b><small>Beneficiary</small></span><strong>Access Bank</strong></div><div className="dest-target-line"><span>•••• 4821</span><b>Active</b></div><div className="dest-beneficiary-bar"/><footer><span>Added&nbsp; Dec 23, 2025</span><Link to="/beneficiaries">View details <ChevronRight/></Link></footer></article>)}</div>}
+      <section className="dest-activity-card"><div className="dest-activity-heading"><h2>{isWallets?"All Wallet Activity":"All Beneficiary Activity"}</h2><div className="dest-activity-controls"><label className="dest-activity-search"><Search/><input aria-label="Search wallet activity" placeholder="Search" value={search} onChange={(event)=>setSearch(event.target.value)}/></label><div className="dest-activity-filters" role="group" aria-label="Activity filters">{["All","Money in","Money out"].map((value)=><button type="button" key={value} className={filter===value?"active":""} onClick={()=>setFilter(value)}>{value}</button>)}</div></div></div>
+        <div className="dest-table-wrap"><table className="dest-activity-table"><colgroup><col className="dest-col-check"/><col className="dest-col-ref"/><col className="dest-col-destination"/><col className="dest-col-category"/><col className="dest-col-date"/><col className="dest-col-status"/><col className="dest-col-amount"/><col className="dest-col-more"/></colgroup><thead><tr><th><input type="checkbox" aria-label="Select all activity"/></th><th>Reference</th><th>Destination</th><th>Category</th><th>Date</th><th>Status</th><th>Amount</th><th/></tr></thead><tbody>{rows.map((row,index)=><tr key={row.ref}><td><input type="checkbox" aria-label={`Select activity ${index+1}`}/></td><td>{row.ref}</td><td><span className={`dest-row-icon is-${row.direction}`}>{row.direction==="in"?<ArrowDownLeft/>:<Wallet/>}</span>{row.destination}</td><td><span className="dest-category-pill">{row.category}</span></td><td>Nov 21, 2025&nbsp; | &nbsp;12:00PM</td><td><span className="dest-success-pill">Success</span></td><td className={row.direction==="in"?"is-in":"is-out"}>{row.amount}</td><td><ChevronRight/></td></tr>)}</tbody></table></div>
+        <footer className="dest-activity-footer"><span>Showing 10 of 2,045 activity entries</span><nav aria-label="Activity pages"><button aria-label="Previous page" disabled={page===1} onClick={()=>setPage((value)=>Math.max(1,value-1))}><ChevronLeft/></button>{[1,2,3,4,5].map((value)=><button type="button" key={value} className={page===value?"active":""} onClick={()=>setPage(value)}>{value}</button>)}<span>…</span><button type="button" onClick={()=>setPage(10)}>10</button><button aria-label="Next page" onClick={()=>setPage((value)=>value+1)}><ChevronRight/></button></nav></footer>
+      </section>
+      {message ? <div className="dest-toast" role="status">{message}</div> : null}
+      {createOpen ? <div className="dest-create-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setCreateOpen(false)}}><form className="dest-create-modal" onSubmit={createWallet}><h2>Create Wallet</h2><label>Wallet name<input required autoFocus value={walletName} onChange={(event)=>setWalletName(event.target.value)} placeholder="e.g. Rent & Housing"/></label><footer><button type="button" onClick={()=>setCreateOpen(false)}>Cancel</button><button type="submit">Create Wallet</button></footer></form></div> : null}
+    </main>
+  </div>;
+}
+
 export function WalletsPage() {
+  const isReferencePreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("destinationsPreview") === "1";
   const [items, setItems] = useState(null);
   const [name, setName] = useState("");
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     setError(null);
+    if (isReferencePreview) { setItems(PREVIEW_WALLETS); return; }
     try {
       const data = await walletsApi.list();
       setItems(data.items);
     } catch (err) {
       setError(err);
     }
-  }, []);
+  }, [isReferencePreview]);
 
   useEffect(() => {
     load();
@@ -42,6 +98,8 @@ export function WalletsPage() {
       setError(err);
     }
   }
+
+  if (isReferencePreview) return <DestinationsReferencePreview key="wallets-reference" initialTab="Wallets" />;
 
   return (
     <div>
@@ -76,6 +134,7 @@ export function WalletsPage() {
 }
 
 export function BeneficiariesPage() {
+  const isReferencePreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("destinationsPreview") === "1";
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [form, setForm] = useState({
@@ -84,13 +143,14 @@ export function BeneficiariesPage() {
 
   const load = useCallback(async () => {
     setError(null);
+    if (isReferencePreview) { setItems([]); return; }
     try {
       const data = await beneficiariesApi.list();
       setItems(data.items);
     } catch (err) {
       setError(err);
     }
-  }, []);
+  }, [isReferencePreview]);
 
   useEffect(() => {
     load();
@@ -126,6 +186,8 @@ export function BeneficiariesPage() {
       setError(err);
     }
   }
+
+  if (isReferencePreview) return <DestinationsReferencePreview key="beneficiary-reference" initialTab="Beneficiary" />;
 
   return (
     <div>
