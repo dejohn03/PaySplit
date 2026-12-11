@@ -32,6 +32,12 @@ const SECONDARY = [
   { to: "/help", label: "Help & support", Icon: CircleHelp },
 ];
 
+function ProfilePhoto({ user, initials }) {
+  const photo = user?.avatar_url || user?.profile_photo_url;
+  if (photo) return <img className="ps-profile-photo" src={photo} alt="" />;
+  return <span className="ps-profile-photo" role="img" aria-label={`${user?.full_name || "User"} profile photo`}><svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="profile-photo-clip"><circle cx="32" cy="32" r="31"/></clipPath><linearGradient id="profile-photo-bg" x2="0" y2="1"><stop stopColor="#efc7a7"/><stop offset="1" stopColor="#d89c78"/></linearGradient></defs><g clipPath="url(#profile-photo-clip)"><rect width="64" height="64" fill="url(#profile-photo-bg)"/><path d="M8 64c2-13 10-20 24-20s22 7 24 20" fill="#25303a"/><ellipse cx="32" cy="28" rx="14" ry="17" fill="#8b553d"/><path d="M17 29c-2-15 5-23 16-23 12 0 18 9 15 23l-3-4-3-10c-7 4-14 6-23 5l-1 9z" fill="#28201d"/><path d="M23 30c2-2 5-2 7 0m5 0c2-2 5-2 7 0" fill="none" stroke="#38251e" strokeWidth="1.6" strokeLinecap="round"/><path d="M28 37c2 2 6 2 8 0" fill="none" stroke="#60372b" strokeWidth="1.5" strokeLinecap="round"/></g><circle cx="32" cy="32" r="31" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="2"/></svg></span>;
+}
+
 function Brand() {
   return (
     <div className="ps-brand">
@@ -134,7 +140,7 @@ export default function AppLayout() {
           <button className={`ps-profile-backdrop${isProfileReferencePreview ? " is-reference-preview" : ""}`} type="button" aria-label="Close account menu" onClick={() => setShowProfileMenu(false)} />
           <section className="ps-profile-popover" role="dialog" aria-modal="true" aria-label="Account details">
             <button className="ps-profile-close" type="button" aria-label="Close account menu" onClick={() => setShowProfileMenu(false)}><X /></button>
-            <div className="ps-profile-popover-head"><span className="ps-avatar">{initials}</span><span><b>{user?.full_name || "Your account"}</b><small>{tierLabel}</small></span></div>
+            <div className="ps-profile-popover-head"><ProfilePhoto user={user} initials={initials}/><span><b>{user?.full_name || "Your account"}</b><small>{tierLabel}</small></span></div>
             <div className="ps-profile-details">
               <div><small>Account Number</small><strong>{accountNumber || "Not assigned"}</strong>{accountNumber ? <button type="button" className="ps-copy-account" onClick={onCopyAccountNumber} aria-label="Copy account number"><Copy />{copiedAccount ? <em>Copied</em> : null}</button> : null}</div>
               <div><small>Account Name</small><strong>{user?.full_name || "—"}</strong></div>
