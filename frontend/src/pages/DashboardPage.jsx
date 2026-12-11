@@ -54,7 +54,7 @@ export default function DashboardPage() {
   const [preview, setPreview] = useState(null);
   const [runMessage, setRunMessage] = useState(null);
   const [showSetupChecklist, setShowSetupChecklist] = useState(() => new URLSearchParams(window.location.search).get("setup-checklist") === "1");
-  const showSetupDashboardPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("setup-dashboard") === "1";
+  const showSetupDashboardPreview = new URLSearchParams(window.location.search).get("setup-dashboard") === "1";
   const setupStepParam = new URLSearchParams(window.location.search).get("setup-step");
   const setupInitialStep = setupStepParam === "link-account" ? 1 : setupStepParam === "wallets" ? 2 : setupStepParam === "recipients" ? 3 : setupStepParam === "rules" ? 4 : 0;
   const chartRef = useRef(null);
@@ -63,7 +63,7 @@ export default function DashboardPage() {
   const load = useCallback(async () => {
     setError(null);
     const previewParams = new URLSearchParams(window.location.search);
-    if (import.meta.env.DEV && (previewParams.get("figmaPreview") === "1" || previewParams.get("setup-checklist") === "1" || previewParams.get("setup-dashboard") === "1")) {
+    if (previewParams.get("setup-dashboard") === "1" || (import.meta.env.DEV && (previewParams.get("figmaPreview") === "1" || previewParams.get("setup-checklist") === "1"))) {
       setSummary({ available_balance_minor: 85000000, pending_outgoing_minor: 0, currency: "NGN", wallets: [], next_split_date: "28th", kyc_status: "approved", kyc_tier: "tier1_verified", recent_transactions: [], salary: { amount_minor: 85000000, received_at: new Date().toISOString() }, total_allocated_minor: 161000000, allocation_breakdown: [{ destination_type: "wallet", label: "Savings Wallet", amount_minor: 61250000 }, { destination_type: "beneficiary", label: "Recipients", amount_minor: 99750000 }] });
       setBeneficiaries([]);
       setNotifications([{ id: "figma-preview-notice", title: "Salary split notification", body: "Split ₦47,500 to Emergency wallet account.", read_at: null, created_at: new Date().toISOString() }]);
@@ -121,7 +121,7 @@ export default function DashboardPage() {
   }
   function closeSetupChecklist() {
     setShowSetupChecklist(false);
-    navigate(import.meta.env.DEV ? "/dashboard?setup-dashboard=1" : "/dashboard", { replace: true });
+    navigate("/dashboard?setup-dashboard=1", { replace: true });
   }
   function exportTransactions() {
     const rows = [["Description", "Date", "Type", "Amount", "Status"], ...(summary?.recent_transactions || []).map((t) => [t.description || t.type, t.created_at, t.type, (t.amount_minor / 100).toFixed(2), t.status])];
