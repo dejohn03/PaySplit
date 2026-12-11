@@ -59,7 +59,8 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isKycRoute = location.pathname === "/verify-identity";
-  const isSetupRoute = location.pathname === "/dashboard" && new URLSearchParams(location.search).get("setup-checklist") === "1";
+  const setupParams = new URLSearchParams(location.search);
+  const isSetupRoute = location.pathname === "/dashboard" && (setupParams.get("setup-checklist") === "1" || setupParams.get("setup-dashboard") === "1");
   const [kycStatus, setKycStatus] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   useEffect(() => {

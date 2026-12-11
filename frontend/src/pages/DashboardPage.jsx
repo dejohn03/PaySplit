@@ -36,6 +36,24 @@ function SetupChecklistBackground({ firstName }) {
   </div>;
 }
 
+function SetupCompleteDashboardPreview({ firstName }) {
+  const wallets = [
+    { icon: "▰", name: "Dec Trip Fund", subtitle: "Vacation", amount: "₦220,000", color: "blue" },
+    { icon: "◉", name: "Emergency Buffer", subtitle: "Emergency", amount: "₦220,000", color: "orange" },
+    { icon: "▰", name: "Wallet Pocket", subtitle: "Investments", amount: "₦220,000", color: "purple" },
+  ];
+  const bars = [38, 0, 55, 15, 72, 18, 57, 33, 48];
+  return <div className="setup-complete-viewport"><main className="setup-complete-canvas">
+    <header className="setup-complete-nav"><a className="setup-complete-brand" href="/dashboard"><img src="/paysplit-mark.png" alt=""/><b>PaySplit</b></a><nav><a className="active" href="/dashboard">Dashboard</a><a href="/transactions">Transactions</a><a href="/destinations">Destination</a><a href="/rules">Split Rules</a></nav><div className="setup-complete-nav-actions"><button aria-label="Search"><Search/></button><button aria-label="Notifications"><Bell/></button><span><i/>Paul</span></div></header>
+    <section className="setup-complete-hero"><div className="setup-complete-greeting"><h1>Good Afternoon, {firstName}!</h1><p>Saturday, December 25th, 2025</p></div><article className="setup-complete-notice"><div><b><Bell/> Notification</b><button>View <ChevronRight/></button></div><p>Split ₦47,500 to Emergency wallet account. Lorem ipsum is simply dummy text of the printing and typesetting industry.</p><span><i/><i/><i/></span></article><div className="setup-complete-hero-actions"><button>Export <ArrowDownToLine/></button><button>＋ Create Wallet</button></div></section>
+    <section className="setup-complete-metrics"><article><small>Salary Account Balance</small><b>₦850,000</b><span>••••2245 Paul Clarke <i>View Account Details</i></span></article><article><small>Split Allocation <ChevronRight/></small><b>₦612,500</b><span>6 Split Rules <i>＋ 72% of Salary</i></span></article><article><small>Total in Wallets <ChevronRight/></small><b>₦1,610,000</b><span>Active wallets <i>4 Target Wallets</i></span></article><article><small>Expected Next Split Run <ChevronRight/></small><b>Nov 25, 2026</b><span>Fund Status: <i className="unavailable">Unavailable</i></span></article></section>
+    <div className="setup-complete-main-grid"><section className="setup-complete-card setup-complete-cashflow"><header><b>Salary Allocation &amp; Split Cash Flow</b><button>• Wallets&nbsp; • Beneficiaries</button><select aria-label="Date range"><option>Dec 01 - Dec 30</option></select></header><div className="setup-complete-chart"><div className="setup-chart-ylabels"><span>₦45</span><span>₦35</span><span>₦25</span><span>₦15</span><span>₦5</span><span>-₦5</span></div><div className="setup-chart-plot"><div className="setup-chart-gridlines"><i/><i/><i/><i/><i/></div><div className="setup-chart-bars">{bars.map((height,index)=><span key={index} className={index%4===0?"blue":""} style={{height:`${height}%`}}/>)}</div><div className="setup-chart-tooltip"><b>December 05, 2025</b><span>+ ₦525,250&nbsp; <i>+2.5%</i></span><span>- ₦135,000&nbsp; <i>-2.0%</i></span></div></div></div><footer><span>Jun 25</span><span>Jul 25</span><span>Aug 25</span><span>Sep 25</span><span>Oct 25</span><span>Nov 25</span><span>Dec 25</span><span>Jan 25</span><span>Feb 25</span></footer></section>
+      <section className="setup-complete-card setup-complete-partition"><header><div><b>Salary Partition</b><small>See how your money is divided</small></div><a href="/rules">See rules <ChevronRight/></a></header><div className="setup-partition-inner"><div className="setup-partition-donut"><div><small>Salary Remaining</small><b>₦237,500</b><i>28% Left</i></div></div><div className="setup-partition-legend"><span><i/><b>₦477,500<small>Wallets</small></b><ChevronRight/></span><span><i/><b>₦135,000<small>Beneficiaries</small></b><ChevronRight/></span></div></div></section></div>
+    <div className="setup-complete-bottom-grid"><section className="setup-complete-card setup-complete-activity"><header><b>Recent Activity &amp; Splits</b><div><button>⌕ Search</button><button>All Transactions</button><button>Wallets</button><button>Beneficiaries</button></div></header><div className="setup-activity-table"><div className="setup-activity-head"><span>Description / Rules</span><span>Category</span><span>Date</span><span>Status</span><span>Amount</span></div>{[["Dec Trip Fund Wallet","Savings","Nov 21, 2025","Success","+₦50,000"],["Dec Trip Fund Wallet","Savings","Nov 29, 2025","Success","+₦50,000"]].map((row,i)=><div className="setup-activity-row" key={i}><i/><span>◉ &nbsp;{row[0]}</span><span>{row[1]}</span><span>{row[2]}</span><span className="success">{row[3]}</span><span>{row[4]}</span></div>)}</div><footer>Showing 5 of 7 activity entries <a>View Full Ledger <ChevronRight/></a></footer></section>
+      <section className="setup-complete-card setup-complete-wallets"><header><b>Wallets</b><ChevronRight/></header>{wallets.map((wallet)=><article key={wallet.name}><i className={wallet.color}>{wallet.icon}</i><span><b>{wallet.name}</b><small>{wallet.subtitle}</small></span><strong>{wallet.amount}</strong></article>)}</section></div>
+  </main></div>;
+}
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -50,6 +68,7 @@ export default function DashboardPage() {
   const [preview, setPreview] = useState(null);
   const [runMessage, setRunMessage] = useState(null);
   const [showSetupChecklist, setShowSetupChecklist] = useState(() => new URLSearchParams(window.location.search).get("setup-checklist") === "1");
+  const showSetupDashboardPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("setup-dashboard") === "1";
   const setupStepParam = new URLSearchParams(window.location.search).get("setup-step");
   const setupInitialStep = setupStepParam === "link-account" ? 1 : setupStepParam === "wallets" ? 2 : setupStepParam === "recipients" ? 3 : setupStepParam === "rules" ? 4 : 0;
   const chartRef = useRef(null);
@@ -58,7 +77,7 @@ export default function DashboardPage() {
   const load = useCallback(async () => {
     setError(null);
     const previewParams = new URLSearchParams(window.location.search);
-    if (import.meta.env.DEV && (previewParams.get("figmaPreview") === "1" || previewParams.get("setup-checklist") === "1")) {
+    if (import.meta.env.DEV && (previewParams.get("figmaPreview") === "1" || previewParams.get("setup-checklist") === "1" || previewParams.get("setup-dashboard") === "1")) {
       setSummary({ available_balance_minor: 85000000, pending_outgoing_minor: 0, currency: "NGN", wallets: [], next_split_date: "28th", kyc_status: "approved", kyc_tier: "tier1_verified", recent_transactions: [], salary: { amount_minor: 85000000, received_at: new Date().toISOString() }, total_allocated_minor: 161000000, allocation_breakdown: [{ destination_type: "wallet", label: "Savings Wallet", amount_minor: 61250000 }, { destination_type: "beneficiary", label: "Recipients", amount_minor: 99750000 }] });
       setBeneficiaries([]);
       setNotifications([{ id: "figma-preview-notice", title: "Salary split notification", body: "Split ₦47,500 to Emergency wallet account.", read_at: null, created_at: new Date().toISOString() }]);
@@ -116,7 +135,7 @@ export default function DashboardPage() {
   }
   function closeSetupChecklist() {
     setShowSetupChecklist(false);
-    navigate("/dashboard", { replace: true });
+    navigate(import.meta.env.DEV ? "/dashboard?setup-dashboard=1" : "/dashboard", { replace: true });
   }
   function exportTransactions() {
     const rows = [["Description", "Date", "Type", "Amount", "Status"], ...(summary?.recent_transactions || []).map((t) => [t.description || t.type, t.created_at, t.type, (t.amount_minor / 100).toFixed(2), t.status])];
@@ -129,6 +148,7 @@ export default function DashboardPage() {
   const latestTransaction = summary?.recent_transactions?.[0];
   const dateLabel = showSetupChecklist ? "Saturday, December 25th, 2025" : new Intl.DateTimeFormat("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
   const greeting = showSetupChecklist ? "Good afternoon" : timeGreeting();
+  if (showSetupDashboardPreview) return <SetupCompleteDashboardPreview firstName={firstName === "there" ? "Paul" : firstName}/>;
 
   return (
     <>
