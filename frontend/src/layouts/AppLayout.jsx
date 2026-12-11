@@ -88,7 +88,9 @@ export default function AppLayout() {
     navigate("/login");
   }
   const initials = (user?.full_name || user?.email || "?").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
-  const accountNumber = user?.account_number || user?.accountNumber || "";
+  const isProfileReferencePreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "welcome";
+  const accountNumber = user?.account_number || user?.accountNumber || (isProfileReferencePreview ? "1029384756" : "");
+  const bankName = user?.bank_name || user?.bankName || (isProfileReferencePreview ? "Previous Bank / PaySplit" : "PaySplit");
   const tierLabel = user?.kyc_tier || (kycStatus === "approved" ? "Tier 1" : kycStatus ? "Tier 0" : "Verification pending");
   async function onCopyAccountNumber() {
     if (!accountNumber || !navigator.clipboard?.writeText) return;
@@ -129,14 +131,14 @@ export default function AppLayout() {
           </div>
         </header>}
         {showProfileMenu && !isKycRoute && !isSetupRoute ? <>
-          <button className="ps-profile-backdrop" type="button" aria-label="Close account menu" onClick={() => setShowProfileMenu(false)} />
+          <button className={`ps-profile-backdrop${isProfileReferencePreview ? " is-reference-preview" : ""}`} type="button" aria-label="Close account menu" onClick={() => setShowProfileMenu(false)} />
           <section className="ps-profile-popover" role="dialog" aria-modal="true" aria-label="Account details">
             <button className="ps-profile-close" type="button" aria-label="Close account menu" onClick={() => setShowProfileMenu(false)}><X /></button>
             <div className="ps-profile-popover-head"><span className="ps-avatar">{initials}</span><span><b>{user?.full_name || "Your account"}</b><small>{tierLabel}</small></span></div>
             <div className="ps-profile-details">
               <div><small>Account Number</small><strong>{accountNumber || "Not assigned"}</strong>{accountNumber ? <button type="button" className="ps-copy-account" onClick={onCopyAccountNumber} aria-label="Copy account number"><Copy />{copiedAccount ? <em>Copied</em> : null}</button> : null}</div>
               <div><small>Account Name</small><strong>{user?.full_name || "—"}</strong></div>
-              <div><small>Bank Name</small><strong>{user?.bank_name || user?.bankName || "PaySplit"}</strong></div>
+              <div><small>Bank Name</small><strong>{bankName}</strong></div>
             </div>
             <div className="ps-profile-popover-actions"><button type="button" onClick={onLogout}>Log Out</button><button type="button" onClick={() => navigate("/settings")}>View Profile</button></div>
           </section>
