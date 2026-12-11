@@ -1,41 +1,61 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  html {
-    font-family: theme(fontFamily.sans);
-    -webkit-font-smoothing: antialiased;
-  }
-  body {
-    background-color: #f4f6f9;
-    color: #262626;
-  }
-  ::selection {
-    @apply bg-accent/20;
-  }
+  html { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  body { background:#f6f7f8; color:#171a1d; }
+  ::selection { @apply bg-accent/20; }
+  button, input, select, textarea { font:inherit; }
+}
+@layer components {
+  .input { @apply w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 text-sm text-neutral-900 shadow-sm placeholder-neutral-400 transition focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15; }
+  .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-inkdeep focus:outline-none focus:ring-4 focus:ring-ink/15 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-accent { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accentdark focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-secondary { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 focus:outline-none focus:ring-4 focus:ring-ink/10 disabled:cursor-not-allowed disabled:opacity-50; }
+  .card { @apply rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-card; }
+  .nav-link { @apply flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white; }
+  .nav-link-active { @apply bg-accent font-semibold text-white shadow-md shadow-accent/30; }
 }
 
-@layer components {
-  .input {
-    @apply w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 text-sm text-neutral-900 shadow-sm placeholder-neutral-400 transition focus:border-ink focus:outline-none focus:ring-4 focus:ring-ink/10;
-  }
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-inkdeep focus:outline-none focus:ring-4 focus:ring-ink/25 disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .btn-accent {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accentdark focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm font-medium text-neutral-800 shadow-sm transition hover:bg-neutral-50 focus:outline-none focus:ring-4 focus:ring-ink/10 disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .card {
-    @apply rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-card;
-  }
-  .nav-link {
-    @apply flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white;
-  }
-  .nav-link-active {
-    @apply bg-accent font-semibold text-white shadow-md shadow-accent/30;
-  }
+:root { --ps-ink:#101214; --ps-dark:#07141e; --ps-blue:#33a9f4; --ps-blue-deep:#168de0; --ps-muted:#78838c; --ps-border:#e9edf0; --ps-surface:#f6f7f8; --ps-green:#1da77a; }
+.ps-shell{min-height:100vh;background:#f6f7f8}
+.ps-sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:248px;padding:25px 16px 16px;background:#fff;border-right:1px solid #edf0f2;display:flex;flex-direction:column}
+.ps-brand{height:47px;padding:0 11px;display:flex;align-items:center;gap:11px;font-size:18px;font-weight:700;letter-spacing:-.5px;color:#15191c}
+.ps-brand-mark{position:relative;width:26px;height:26px;border-radius:8px;background:#33a9f4;display:grid;place-items:center;overflow:hidden;flex:none}
+.ps-brand-mark:before{content:"";position:absolute;height:34px;width:3px;background:white;transform:rotate(45deg)}
+.ps-brand-mark span{display:block;width:16px;height:16px;border:1.8px solid white;border-radius:4px}
+.ps-nav-caption{padding:20px 12px 9px;color:#a0a8ae;font-size:9px;font-weight:700;letter-spacing:1.2px}
+.ps-nav{display:grid;gap:4px}
+.ps-nav-link{position:relative;display:flex;align-items:center;gap:12px;min-height:43px;padding:10px 12px;border-radius:11px;color:#74808a;text-decoration:none;font-size:12px;font-weight:500;transition:background .16s,color .16s}
+.ps-nav-link svg{width:17px;height:17px;stroke-width:1.8}
+.ps-nav-link:hover{background:#f4f9fc;color:#20282e}
+.ps-nav-link.is-active{background:#eaf6ff;color:#168de0;font-weight:700}
+.ps-nav-link.is-active:before{position:absolute;content:"";left:-16px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:#33a9f4}
+.ps-pref-caption{margin-top:18px}
+.ps-side-bottom{margin-top:auto}
+.ps-help-card{border:1px solid #e8f0f5;border-radius:13px;padding:14px;margin:0 4px 15px;background:linear-gradient(135deg,#f2faff,#fff)}
+.ps-help-icon{width:27px;height:27px;border-radius:8px;background:#e2f3ff;color:#168de0;display:grid;place-items:center;margin-bottom:9px}
+.ps-help-icon svg{width:15px;height:15px}
+.ps-help-card b{font-size:11px}.ps-help-card p{margin:4px 0 9px;color:#7e8991;font-size:10px;line-height:1.5}.ps-help-card button{border:0;padding:0;background:none;color:#168de0;font-size:10px;font-weight:700}.ps-help-card button span{margin-left:4px}
+.ps-profile{display:flex;align-items:center;gap:9px;border-top:1px solid #edf0f2;padding:13px 5px 0}
+.ps-avatar{width:33px;height:33px;border-radius:50%;background:#ffd0ad;color:#75462f;display:grid;place-items:center;font-size:10px;font-weight:700;flex:none}
+.ps-profile-copy{display:grid;gap:3px;min-width:0;flex:1}.ps-profile-copy b{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ps-profile-copy small{font-size:9px;color:#8b969e}
+.ps-logout{width:29px;height:29px;border:0;background:transparent;color:#8a969e;border-radius:8px;display:grid;place-items:center}.ps-logout:hover{background:#f2f4f5;color:#353d43}.ps-logout svg{width:14px;height:14px}
+.ps-workspace{min-height:100vh;margin-left:248px;display:flex;flex-direction:column}
+.ps-topbar{height:68px;padding:0 31px;display:flex;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid #edf0f2}
+.ps-breadcrumb{font-size:11px;color:#929ca3}.ps-breadcrumb span{padding:0 8px;color:#c2c9cd}.ps-breadcrumb b{font-weight:600;color:#30383e}
+.ps-topbar-actions{display:flex;align-items:center;gap:13px}.ps-current-date{font-size:10px;color:#909ba2}.ps-notification-button{width:35px;height:35px;border:1px solid #edf0f2;background:#fff;color:#66727b;border-radius:11px;display:grid;place-items:center;position:relative}.ps-notification-button svg{width:16px;height:16px}.ps-notification-button i{position:absolute;top:7px;right:7px;width:6px;height:6px;background:#33a9f4;border:1px solid #fff;border-radius:50%}.ps-user-button{display:flex;align-items:center;gap:8px;border:0;background:transparent;padding:0 0 0 3px;font-size:10px;font-weight:600;color:#30383e}.ps-user-button .ps-avatar{width:31px;height:31px}
+.ps-main{width:100%;max-width:1600px;margin:0 auto;padding:24px 31px 48px}
+.ps-mobile-brand,.ps-mobile-menu,.ps-bottom-nav{display:none}
+.ps-mobile-kyc{display:flex;align-items:center;gap:10px;padding:14px;color:#74808a;font-size:12px}
+/* authentication and existing application surfaces */
+.card{border-color:#e9edf0!important;border-radius:17px!important;box-shadow:0 5px 18px rgba(15,38,54,.035)!important}
+/* responsive navigation */
+@media(max-width:900px){.ps-sidebar{width:216px}.ps-workspace{margin-left:216px}.ps-topbar{padding:0 22px}.ps-main{padding:22px}}
+@media(max-width:680px){
+ .ps-sidebar{display:none}.ps-workspace{margin-left:0;padding-bottom:84px}.ps-topbar{height:0;padding:0;border:0;background:transparent;position:absolute;top:0;left:0;right:0;z-index:12;pointer-events:none}.ps-breadcrumb,.ps-current-date,.ps-user-button{display:none}.ps-topbar-actions{pointer-events:auto;position:absolute;right:15px;top:19px}.ps-notification-button{border:0;border-radius:50%;width:42px;height:42px;background:rgba(255,255,255,.12);color:white}
+ .ps-mobile-brand{pointer-events:auto;position:absolute;display:flex;align-items:center;gap:9px;top:19px;left:16px;border:0;background:none;color:#fff;font-size:16px;font-weight:700}.ps-mobile-brand .ps-brand-mark{width:25px;height:25px}.ps-mobile-menu{display:block;position:fixed;z-index:30;top:58px;left:12px;right:12px;padding:12px;background:white;border:1px solid #e9edf0;border-radius:15px;box-shadow:0 12px 32px #07141e22}.ps-mobile-menu .ps-nav-link{color:#63717b}.ps-mobile-menu .ps-nav-link.is-active{color:#168de0}.ps-main{padding:0 0 22px}.ps-bottom-nav{position:fixed;z-index:25;display:flex;left:10px;right:10px;bottom:9px;height:64px;padding:4px;background:rgba(255,255,255,.95);backdrop-filter:blur(14px);border:1px solid rgba(231,235,238,.95);border-radius:23px;box-shadow:0 8px 28px rgba(15,34,47,.13);align-items:stretch;justify-content:space-around}.ps-bottom-nav .ps-nav-link{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:5px 2px;border-radius:18px;font-size:9px;color:#828c93}.ps-bottom-nav .ps-nav-link svg{width:18px;height:18px}.ps-bottom-nav .ps-nav-link.is-active{background:#eff8ff;color:#168de0}.ps-bottom-nav .ps-nav-link.is-active:before{display:none}.ps-bottom-nav .ps-nav-link span{white-space:nowrap}
 }

@@ -10,6 +10,11 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let cancelled = false;
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("figmaPreview") === "1") {
+      setUser({ id: "figma-preview-user", full_name: "Paul Clarke", email: "paul@example.test" });
+      setLoading(false);
+      return () => { cancelled = true; };
+    }
     (async () => {
       try {
         const tokens = await authApi.refresh();

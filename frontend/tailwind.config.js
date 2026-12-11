@@ -5,12 +5,12 @@ export default {
     extend: {
       colors: {
         // docs/UX-UI-Specification.md §2 visual direction
-        ink: "#0B1F3A",
-        inkdeep: "#071528",
-        accent: "#16A34A",
-        accentdark: "#15803D",
-        gold: "#D97706",
-        surface: "#F4F6F9",
+        ink: "#111315",
+        inkdeep: "#07141E",
+        accent: "#33A9F4",
+        accentdark: "#168DE0",
+        gold: "#E7A742",
+        surface: "#F6F7F8",
       },
       fontFamily: {
         sans: [
