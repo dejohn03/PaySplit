@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Wallet, UsersRound } from "lucide-react";
 
 const INCOME_STEPS = [
   { label: "Income", subtitle: "Salary Info", icon: "/setup-income-step.png" },
@@ -33,8 +33,14 @@ export default function SetupChecklistModal({ onClose, referencePreview = false,
   const [recipientAccount, setRecipientAccount] = useState("");
   const [recipientCategory, setRecipientCategory] = useState("Emergency");
   const [recipientNarration, setRecipientNarration] = useState("");
-  const progressSteps = step === 0 || step === 2 || step === 3 ? INCOME_STEPS : CHECKLIST_STEPS;
-  const progressIndex = step === 2 ? 1 : step === 3 ? 2 : step;
+  const [ruleName, setRuleName] = useState("");
+  const [rulePriority, setRulePriority] = useState("10");
+  const [destinationType, setDestinationType] = useState("wallet");
+  const [destinationOption, setDestinationOption] = useState("Rent & Housing (current bal: ₦0.00)");
+  const [allocationMethod, setAllocationMethod] = useState("fixed");
+  const [allocationValue, setAllocationValue] = useState("");
+  const progressSteps = step === 0 || step === 2 || step === 3 || step === 4 ? INCOME_STEPS : CHECKLIST_STEPS;
+  const progressIndex = step === 2 ? 1 : step === 3 ? 2 : step === 4 ? 3 : step;
 
   function onSubmit(event) {
     event.preventDefault();
@@ -42,8 +48,8 @@ export default function SetupChecklistModal({ onClose, referencePreview = false,
     else onClose();
   }
 
-  const backdropClass = `setup-checklist-backdrop${referencePreview ? " is-reference-preview" : ""}${referencePreview && step === 1 ? " is-link-account-preview" : ""}${referencePreview && step === 2 ? " is-wallets-preview" : ""}${referencePreview && step === 3 ? " is-recipients-preview" : ""}`;
-  const modalClass = `setup-checklist-modal${step === 1 ? " is-payment-step" : ""}${step === 2 ? " is-wallet-step" : ""}${step === 3 ? " is-recipient-step" : ""}${referencePreview && step === 1 ? " is-dimmed-reference" : ""}`;
+  const backdropClass = `setup-checklist-backdrop${referencePreview ? " is-reference-preview" : ""}${referencePreview && step === 1 ? " is-link-account-preview" : ""}${referencePreview && step === 2 ? " is-wallets-preview" : ""}${referencePreview && step === 3 ? " is-recipients-preview" : ""}${referencePreview && step === 4 ? " is-rule-preview" : ""}`;
+  const modalClass = `setup-checklist-modal${step === 1 ? " is-payment-step" : ""}${step === 2 ? " is-wallet-step" : ""}${step === 3 ? " is-recipient-step" : ""}${step === 4 ? " is-rule-step" : ""}${referencePreview && step === 1 ? " is-dimmed-reference" : ""}`;
   return (
     <div className={backdropClass} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className={modalClass} role="dialog" aria-modal="true" aria-labelledby="setup-checklist-title">
@@ -51,13 +57,13 @@ export default function SetupChecklistModal({ onClose, referencePreview = false,
           <h2 id="setup-checklist-title">Configure your Salary Partitions</h2>
           <p>Complete 5 steps to activate automated payroll distribution.</p>
         </header>
-        <ol className={`setup-checklist-steps${progressSteps.length === 5 ? " is-five" : ""}${step === 2 ? " is-wallet-progress" : ""}${step === 3 ? " is-recipient-progress" : ""}`}>
+        <ol className={`setup-checklist-steps${progressSteps.length === 5 ? " is-five" : ""}${step === 2 ? " is-wallet-progress" : ""}${step === 3 ? " is-recipient-progress" : ""}${step === 4 ? " is-rule-progress" : ""}`}>
           {progressSteps.map(({ label, subtitle, icon }, index) => <li key={label} className={index === progressIndex ? "is-current" : index < progressIndex ? "is-complete" : ""}>
-            <img className="setup-checklist-icon-image" src={step === 2 ? ["/setup-wallets-income-active.png", "/setup-wallets-wallets-active.png", "/setup-wallets-recipients-idle.png", "/setup-wallets-rules-idle.png"][index] : step === 3 ? ["/setup-wallets-income-active.png", "/setup-wallets-wallets-active.png", "/setup-recipient-recipient-active.png", "/setup-recipient-rules-idle.png"][index] : icon} alt=""/>
+            <img className="setup-checklist-icon-image" src={step === 2 ? ["/setup-wallets-income-active.png", "/setup-wallets-wallets-active.png", "/setup-wallets-recipients-idle.png", "/setup-wallets-rules-idle.png"][index] : step === 3 ? ["/setup-wallets-income-active.png", "/setup-wallets-wallets-active.png", "/setup-recipient-recipient-active.png", "/setup-recipient-rules-idle.png"][index] : step === 4 ? ["/setup-rule-income-active.png", "/setup-rule-wallet-active.png", "/setup-rule-recipient-active.png", "/setup-rule-rules-active.png"][index] : icon} alt=""/>
             <b>{label}</b><small>{subtitle}</small>
           </li>)}
         </ol>
-        <form className={`setup-checklist-form${step === 1 ? " is-payment-step" : ""}${step === 2 ? " is-wallet-step" : ""}${step === 3 ? " is-recipient-step" : ""}`} onSubmit={onSubmit}>
+        <form className={`setup-checklist-form${step === 1 ? " is-payment-step" : ""}${step === 2 ? " is-wallet-step" : ""}${step === 3 ? " is-recipient-step" : ""}${step === 4 ? " is-rule-step" : ""}`} onSubmit={onSubmit}>
           {step === 0 ? <>
             <h3>Salary Income Source</h3>
             <label className="setup-checklist-employer">Employer<input value={employer} onChange={(event) => setEmployer(event.target.value)} /></label>
@@ -90,12 +96,23 @@ export default function SetupChecklistModal({ onClose, referencePreview = false,
               <div className="setup-recipient-holder" aria-live="polite"><span>Ali Dabbs</span><b>✓</b></div>
               <label>Payment Narration / Reference Note (optional)<input value={recipientNarration} onChange={(event) => setRecipientNarration(event.target.value)} placeholder="e.g., payment for rent" /></label>
             </div>
+          </> : step === 4 ? <>
+            <h3>Create First Split Rule</h3>
+            <div className="setup-rule-fields">
+              <div className="setup-rule-row"><label>Rule Name *<input value={ruleName} onChange={(event) => setRuleName(event.target.value)} placeholder="e.g Payment for gbese" required /></label><label>Priority<select value={rulePriority} onChange={(event) => setRulePriority(event.target.value)} aria-label="Priority">{["10","9","8","7","6","5","4","3","2","1"].map((priority) => <option key={priority}>{priority}</option>)}</select></label></div>
+              <fieldset className="setup-rule-destination" aria-label="Destination Type"><legend>Destination Type *</legend><div role="radiogroup" aria-label="Destination Type">
+                <button type="button" role="radio" aria-checked={destinationType === "wallet"} className={`setup-rule-destination-option${destinationType === "wallet" ? " selected" : ""}`} onClick={() => { setDestinationType("wallet"); setDestinationOption("Rent & Housing (current bal: ₦0.00)"); }}><i className="setup-rule-destination-icon"><Wallet/></i><span><b>Move to Wallet</b><small>Internal budget savings inc.</small></span><em/></button>
+                <button type="button" role="radio" aria-checked={destinationType === "beneficiary"} className={`setup-rule-destination-option${destinationType === "beneficiary" ? " selected" : ""}`} onClick={() => { setDestinationType("beneficiary"); setDestinationOption("Ali Dabbs"); }}><i className="setup-rule-destination-icon"><UsersRound/></i><span><b>Send to Beneficiary</b><small>External bank payout</small></span><em/></button>
+              </div></fieldset>
+              <label className="setup-rule-select-destination">{destinationType === "wallet" ? "Select Wallet *" : "Select Beneficiary *"}<select aria-label={destinationType === "wallet" ? "Select Wallet" : "Select Beneficiary"} value={destinationOption} onChange={(event) => setDestinationOption(event.target.value)} required>{destinationType === "wallet" ? <><option>Rent &amp; Housing (current bal: ₦0.00)</option><option>Emergency Fund (current bal: ₦150,000)</option></> : <><option>Ali Dabbs</option><option>Other Beneficiary</option></>}</select></label>
+              <fieldset className="setup-rule-allocation"><legend>Allocation Method &amp; Value *</legend><div className="setup-rule-method" role="radiogroup" aria-label="Allocation Method"><button type="button" role="radio" aria-checked={allocationMethod === "fixed"} className={allocationMethod === "fixed" ? "selected" : ""} onClick={() => setAllocationMethod("fixed")}>Fix Amount (₦)</button><button type="button" role="radio" aria-checked={allocationMethod === "percentage"} className={allocationMethod === "percentage" ? "selected" : ""} onClick={() => setAllocationMethod("percentage")}>Percentage (%)</button></div><input className="setup-rule-value" value={allocationValue} onChange={(event) => setAllocationValue(event.target.value)} placeholder={allocationMethod === "fixed" ? "e.g ₦30,000" : "e.g 10%"} aria-label="Allocation value" required /></fieldset>
+            </div>
           </> : <>
             <h3>Choose a Split Strategy</h3>
             <label className="setup-checklist-employer">Rule name<input placeholder="e.g. Monthly split" /></label>
             <div className="setup-checklist-row"><label>Allocation amount<input placeholder="₦0.00" /></label><label>Frequency<select defaultValue="Monthly"><option>Monthly</option><option>Weekly</option></select></label></div>
           </>}
-          <footer className="setup-checklist-footer">{step === 2 ? <button type="button" className="setup-skip" onClick={() => setStep(1)}>Go Back</button> : step === 3 ? <button type="button" className="setup-skip" onClick={() => setStep(2)}>Go Back</button> : step === 4 ? <button type="button" className="setup-skip" onClick={() => setStep(3)}>Go Back</button> : <button type="button" className="setup-skip" onClick={onClose}>Skip</button>}<button type="submit" className="setup-next">{step === 0 ? "Next" : step === 1 ? paymentMethod === "card" ? "Link Card" : "Link Bank Account" : step === 3 ? "Create Split Rule" : step === CHECKLIST_STEPS.length - 1 ? "Finish" : "Next"}</button></footer>
+          <footer className="setup-checklist-footer">{step === 4 ? null : step === 2 ? <button type="button" className="setup-skip" onClick={() => setStep(1)}>Go Back</button> : step === 3 ? <button type="button" className="setup-skip" onClick={() => setStep(2)}>Go Back</button> : <button type="button" className="setup-skip" onClick={onClose}>Skip</button>}<button type="submit" className="setup-next">{step === 0 ? "Next" : step === 1 ? paymentMethod === "card" ? "Link Card" : "Link Bank Account" : step === 3 ? "Create Split Rule" : step === 4 ? "Complete Setup & Launch Dashboard" : step === CHECKLIST_STEPS.length - 1 ? "Finish" : "Next"}</button></footer>
         </form>
       </section>
     </div>
