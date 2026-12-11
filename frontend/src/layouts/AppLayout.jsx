@@ -33,8 +33,8 @@ const SECONDARY = [
 function Brand() {
   return (
     <div className="ps-brand">
-      <span className="ps-brand-mark" aria-hidden="true"><span /></span>
-      <span>paysplit</span>
+      <img className="ps-brand-mark" src="/paysplit-mark.png" alt="" />
+      <span>Paysplit</span>
     </div>
   );
 }
@@ -97,7 +97,7 @@ export default function AppLayout() {
 
       <div className={`ps-workspace${isKycRoute ? " ps-workspace-kyc" : ""}`}>
         {!isKycRoute && <header className="ps-topbar">
-          <button className="ps-mobile-brand" type="button" onClick={() => setMobileOpen((v) => !v)} aria-expanded={mobileOpen} aria-label="Open navigation"><span className="ps-brand-mark"><span /></span><b>paysplit</b></button>
+          <button className="ps-mobile-brand" type="button" onClick={() => setMobileOpen((v) => !v)} aria-expanded={mobileOpen} aria-label="Open navigation"><img className="ps-brand-mark" src="/paysplit-mark.png" alt="" /><b>Paysplit</b></button>
           <div className="ps-breadcrumb">My account <span>/</span> <b>Personal</b></div>
           <div className="ps-topbar-actions">
             <span className="ps-current-date">{new Intl.DateTimeFormat("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span>

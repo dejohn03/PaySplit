@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Eye, EyeOff, X } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Star, X } from "lucide-react";
 import { ErrorBox } from "../components/common";
 import { useAuth } from "../context/AuthContext";
 
 function BrandMark() {
-  return <span className="landing-brand-mark" aria-hidden="true"><span /></span>;
+  return <img className="landing-brand-mark" src="/paysplit-mark.png" alt="" />;
 }
 
 function AppleIcon() {
@@ -20,8 +20,8 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const [downloadMessage, setDownloadMessage] = useState("");
   const initialPreview = new URLSearchParams(window.location.search).get("preview");
-  const [modalMode, setModalMode] = useState(initialPreview === "register" || initialPreview === "verify" ? initialPreview : "login");
-  const [loginOpen, setLoginOpen] = useState(["login", "register", "verify"].includes(initialPreview));
+  const [modalMode, setModalMode] = useState(["register", "verify", "welcome"].includes(initialPreview) ? initialPreview : "login");
+  const [loginOpen, setLoginOpen] = useState(["login", "register", "verify", "welcome"].includes(initialPreview));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [registerFirstName, setRegisterFirstName] = useState("");
@@ -91,7 +91,16 @@ export default function LandingPage() {
   }
   function onVerifyEmail(event) {
     event.preventDefault();
-    setVerificationNotice(verificationCode.join("").length === 6 ? "Email verification is not connected in this design preview." : "Enter the 6-digit code to continue.");
+    if (verificationCode.join("").length === 6) {
+      setVerificationNotice("");
+      setModalMode("welcome");
+    } else {
+      setVerificationNotice("Enter the 6-digit code to continue.");
+    }
+  }
+  function continueFromWelcome(path) {
+    closeLogin();
+    navigate(path);
   }
 
   return (
@@ -130,44 +139,62 @@ export default function LandingPage() {
       </section>
       {loginOpen ? (
         <div className="login-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeLogin(); }}>
-          <div className="login-modal-caption" aria-hidden="true">Modal</div>
+          <div className={`login-modal-caption${modalMode === "welcome" ? " is-welcome" : ""}`} aria-hidden="true">Modal</div>
           <section className={`login-modal${modalMode !== "login" ? ` is-${modalMode}` : ""}`} role="dialog" aria-modal="true" aria-labelledby="login-title">
-            <button className="login-modal-close" type="button" aria-label="Close dialog" onClick={closeLogin}><X /></button>
-            <div className="login-modal-brand" aria-hidden="true"><img src="/modal-brand-mark.png" alt="" /></div>
-            <h2 id="login-title">{modalMode === "register" ? "Create an account" : modalMode === "verify" ? "Please check your email" : "Welcome back!"}</h2>
-            <p className="login-modal-subtitle">{modalMode === "register" ? "Enter your email to create account" : modalMode === "verify" ? `We've sent a code to ${verificationEmail}` : "Please enter your details, to log in to your account"}</p>
-            {modalMode === "verify" ? (
-              <form className="verify-content" onSubmit={onVerifyEmail}>
-                <div className="verify-code-row" aria-label="Six-digit verification code">
-                  {verificationCode.map((digit, index) => <input key={index} aria-label={`Verification digit ${index + 1}`} type="text" inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} maxLength={1} value={digit} onChange={(event) => updateVerificationDigit(index, event.target.value)} />)}
+            {modalMode !== "welcome" ? <button className="login-modal-close" type="button" aria-label="Close dialog" onClick={closeLogin}><X /></button> : null}
+            {modalMode === "welcome" ? (
+              <>
+                <div className="welcome-hero">
+                  <div className="welcome-rays" aria-hidden="true" />
+                  <div className="welcome-check"><Check aria-hidden="true" /></div>
+                  <h2 id="login-title">Welcome to PaySplit, Paul</h2>
+                  <p>Your account and security credentials are confirmed. Let’s personalise your<br className="welcome-desktop-break" /> profile and set up your salary partitions in under 3 minutes.</p>
                 </div>
-                <p className="verify-resend">Didn’t get a code? <button type="button" onClick={() => setVerificationNotice("This email-code preview is not connected to a mail service.")}>Click to resend.</button></p>
-                {verificationNotice ? <p className="verify-notice" role="status">{verificationNotice}</p> : null}
-                <button className="login-confirm verify-submit" type="submit">Verify email</button>
-              </form>
+                <div className="welcome-steps">
+                  <article className="welcome-step-card"><span className="welcome-step-chip"><Star /> Step 1</span><b>Profile &amp; Identity Verification</b><small>Biometric liveness</small></article>
+                  <article className="welcome-step-card"><span className="welcome-step-chip"><Star /> Step 2</span><b>Setup Checklist</b><small>Income, vaults &amp; rules</small></article>
+                </div>
+                <footer className="welcome-actions"><button type="button" onClick={() => continueFromWelcome("/dashboard")}>Go to Dashboard</button><button type="button" className="welcome-primary" onClick={() => continueFromWelcome("/verify-identity")}>Continue to KYC</button></footer>
+              </>
             ) : (
-              <form onSubmit={modalMode === "register" ? onRegisterDetails : onLogin} className={`login-modal-form${modalMode === "register" ? " register-form" : ""}`}>
-                <ErrorBox error={modalMode === "register" ? registerError : loginError} />
-                {modalMode === "register" ? (
-                  <>
-                    <div className="register-name-row">
-                      <label className="login-field"><span>First Name</span><input type="text" autoComplete="given-name" placeholder="Enter first name" value={registerFirstName} onChange={(event) => setRegisterFirstName(event.target.value)} required /></label>
-                      <label className="login-field"><span>Last Name</span><input type="text" autoComplete="family-name" placeholder="Enter last name" value={registerLastName} onChange={(event) => setRegisterLastName(event.target.value)} required /></label>
+              <>
+                <div className="login-modal-brand" aria-hidden="true"><img src="/paysplit-mark.png" alt="" /></div>
+                <h2 id="login-title">{modalMode === "register" ? "Create an account" : modalMode === "verify" ? "Please check your email" : "Welcome back!"}</h2>
+                <p className="login-modal-subtitle">{modalMode === "register" ? "Enter your email to create account" : modalMode === "verify" ? `We've sent a code to ${verificationEmail}` : "Please enter your details, to log in to your account"}</p>
+                {modalMode === "verify" ? (
+                  <form className="verify-content" onSubmit={onVerifyEmail}>
+                    <div className="verify-code-row" aria-label="Six-digit verification code">
+                      {verificationCode.map((digit, index) => <input key={index} aria-label={`Verification digit ${index + 1}`} type="text" inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} maxLength={1} value={digit} onChange={(event) => updateVerificationDigit(index, event.target.value)} />)}
                     </div>
-                    <label className="login-field register-contact-field"><span>Email or phone number</span><input type="text" autoComplete="email" inputMode="email" placeholder="Enter your email/phone number" value={registerContact} onChange={(event) => setRegisterContact(event.target.value)} required /></label>
-                  </>
+                    <p className="verify-resend">Didn’t get a code? <button type="button" onClick={() => setVerificationNotice("This email-code preview is not connected to a mail service.")}>Click to resend.</button></p>
+                    {verificationNotice ? <p className="verify-notice" role="status">{verificationNotice}</p> : null}
+                    <button className="login-confirm verify-submit" type="submit">Verify email</button>
+                  </form>
                 ) : (
-                  <>
-                    <label className="login-field"><span>Email</span><input type="email" autoComplete="email" placeholder="Enter your email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-                    <label className="login-field"><span>Password</span><span className="login-password-wrap"><input type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="••••••" value={password} onChange={(event) => setPassword(event.target.value)} required /><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff /> : <Eye />}</button></span></label>
-                    <div className="login-modal-options"><label><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /><span>Remember for 30 days</span></label><Link to="/forgot-password" onClick={closeLogin}>Forgot password?</Link></div>
-                  </>
+                  <form onSubmit={modalMode === "register" ? onRegisterDetails : onLogin} className={`login-modal-form${modalMode === "register" ? " register-form" : ""}`}>
+                    <ErrorBox error={modalMode === "register" ? registerError : loginError} />
+                    {modalMode === "register" ? (
+                      <>
+                        <div className="register-name-row">
+                          <label className="login-field"><span>First Name</span><input type="text" autoComplete="given-name" placeholder="Enter first name" value={registerFirstName} onChange={(event) => setRegisterFirstName(event.target.value)} required /></label>
+                          <label className="login-field"><span>Last Name</span><input type="text" autoComplete="family-name" placeholder="Enter last name" value={registerLastName} onChange={(event) => setRegisterLastName(event.target.value)} required /></label>
+                        </div>
+                        <label className="login-field register-contact-field"><span>Email or phone number</span><input type="text" autoComplete="email" inputMode="email" placeholder="Enter your email/phone number" value={registerContact} onChange={(event) => setRegisterContact(event.target.value)} required /></label>
+                      </>
+                    ) : (
+                      <>
+                        <label className="login-field"><span>Email</span><input type="email" autoComplete="email" placeholder="Enter your email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+                        <label className="login-field"><span>Password</span><span className="login-password-wrap"><input type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="••••••" value={password} onChange={(event) => setPassword(event.target.value)} required /><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff /> : <Eye />}</button></span></label>
+                        <div className="login-modal-options"><label><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /><span>Remember for 30 days</span></label><Link to="/forgot-password" onClick={closeLogin}>Forgot password?</Link></div>
+                      </>
+                    )}
+                    <div className="login-modal-divider" />
+                    <button className="login-confirm" type="submit" disabled={busy}>{modalMode === "register" ? "Confirm" : busy ? "Signing in…" : "Confirm"}</button>
+                  </form>
                 )}
-                <div className="login-modal-divider" />
-                <button className="login-confirm" type="submit" disabled={busy}>{modalMode === "register" ? "Confirm" : busy ? "Signing in…" : "Confirm"}</button>
-              </form>
+                {modalMode !== "verify" ? <p className="login-modal-footer">{modalMode === "register" ? <>Already have an account? <button type="button" className="login-modal-switch" onClick={() => openAuthModal("login")}>Sign in</button></> : <>Don’t have an account? <button type="button" className="login-modal-switch" onClick={() => openAuthModal("register")}>Create One</button></>}</p> : null}
+              </>
             )}
-            {modalMode !== "verify" ? <p className="login-modal-footer">{modalMode === "register" ? <>Already have an account? <button type="button" className="login-modal-switch" onClick={() => openAuthModal("login")}>Sign in</button></> : <>Don’t have an account? <button type="button" className="login-modal-switch" onClick={() => openAuthModal("register")}>Create One</button></>}</p> : null}
           </section>
         </div>
       ) : null}
