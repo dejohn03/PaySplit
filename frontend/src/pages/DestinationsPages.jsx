@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Bell, ChevronLeft, ChevronRight, Plus, Search, ShieldCheck, Wallet } from "lucide-react";
 
 import { EmptyState, ErrorBox, Field, Loading, PageHeader, StatusBadge } from "../components/common";
@@ -20,6 +20,7 @@ const PREVIEW_ACTIVITY = [
 
 function DestinationsReferencePreview({ initialTab = "Wallets" }) {
   const isReferencePreview = import.meta.env.DEV;
+  const navigate = useNavigate();
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -27,14 +28,21 @@ function DestinationsReferencePreview({ initialTab = "Wallets" }) {
   const [progress, setProgress] = useState(Object.fromEntries(PREVIEW_WALLETS.map((wallet) => [wallet.id, wallet.progress])));
   const [createOpen, setCreateOpen] = useState(false);
   const [walletName, setWalletName] = useState("");
+  const [walletCategory, setWalletCategory] = useState("Emergency");
+  const [walletBudget, setWalletBudget] = useState("");
+  const [walletAccent, setWalletAccent] = useState("Green");
+  const [noTargetAmount, setNoTargetAmount] = useState(false);
   const [message, setMessage] = useState("");
   const rows = PREVIEW_ACTIVITY.filter((row) => (filter === "All" || (filter === "Money in" ? row.direction === "in" : row.direction === "out")) && `${row.ref} ${row.destination} ${row.category}`.toLowerCase().includes(search.toLowerCase()));
-  function createWallet(event) {
-    event.preventDefault();
-    const wallet = { id: `custom-${Date.now()}`, name: walletName || "New Wallet", category: "Savings", balance: "₦0", target: "No target", progress: 0, accent: "green" };
-    setWallets((current) => [wallet, ...current]); setProgress((current) => ({ ...current, [wallet.id]: 0 })); setWalletName(""); setCreateOpen(false); setMessage("Wallet created.");
+  function saveWallet() {
+    if (!walletName.trim()) return false;
+    const wallet = { id: `custom-${Date.now()}`, name: walletName.trim(), category: walletCategory, balance: "₦0", target: noTargetAmount ? "No target" : walletBudget ? `₦${walletBudget}` : "No target", progress: 0, accent: walletAccent.toLowerCase() };
+    setWallets((current) => [wallet, ...current]); setProgress((current) => ({ ...current, [wallet.id]: 0 })); setWalletName(""); setWalletBudget(""); setWalletCategory("Emergency"); setWalletAccent("Green"); setNoTargetAmount(false); setCreateOpen(false); setMessage("Wallet created.");
     window.setTimeout(() => setMessage(""), 1800);
+    return true;
   }
+  function createWallet(event) { event.preventDefault(); saveWallet(); }
+  function createRule() { if (saveWallet()) navigate("/rules"); }
   function exportActivity() {
     const csv = [["Reference","Destination","Category","Date","Status","Amount"], ...rows.map((row) => [row.ref,row.destination,row.category,"Nov 21, 2025 12:00PM","Success",row.amount])].map((line) => line.map((cell) => `"${String(cell).replaceAll('"','""')}"`).join(",")).join("\n");
     const anchor=document.createElement("a");anchor.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));anchor.download="wallet-activity.csv";anchor.click();URL.revokeObjectURL(anchor.href);
@@ -52,7 +60,11 @@ function DestinationsReferencePreview({ initialTab = "Wallets" }) {
         <footer className="dest-activity-footer"><span>Showing 10 of 2,045 activity entries</span><nav aria-label="Activity pages"><button aria-label="Previous page" disabled={page===1} onClick={()=>setPage((value)=>Math.max(1,value-1))}><ChevronLeft/></button>{[1,2,3,4,5].map((value)=><button type="button" key={value} className={page===value?"active":""} onClick={()=>setPage(value)}>{value}</button>)}<span>…</span><button type="button" onClick={()=>setPage(10)}>10</button><button aria-label="Next page" onClick={()=>setPage((value)=>value+1)}><ChevronRight/></button></nav></footer>
       </section>
       {message ? <div className="dest-toast" role="status">{message}</div> : null}
-      {createOpen ? <div className="dest-create-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setCreateOpen(false)}}><form className="dest-create-modal" onSubmit={createWallet}><h2>Create Wallet</h2><label>Wallet name<input required autoFocus value={walletName} onChange={(event)=>setWalletName(event.target.value)} placeholder="e.g. Rent & Housing"/></label><footer><button type="button" onClick={()=>setCreateOpen(false)}>Cancel</button><button type="submit">Create Wallet</button></footer></form></div> : null}
+      {createOpen ? <div className={`dest-create-backdrop${isReferencePreview ? " is-reference-preview" : ""}`} onMouseDown={(event)=>{if(event.target===event.currentTarget)setCreateOpen(false)}}><form className={`dest-create-modal${isReferencePreview ? " is-reference-preview" : ""}`} onSubmit={createWallet}>
+        <header className="dest-create-head"><h2>Create New Wallet</h2><button type="button" aria-label="Close create wallet" onClick={()=>setCreateOpen(false)}>×</button></header>
+        <div className="dest-create-fields"><label>Wallet Name *<input name="walletName" required autoFocus value={walletName} onChange={(event)=>setWalletName(event.target.value)} placeholder="e.g Children school fees"/></label><label>Select Category<select value={walletCategory} onChange={(event)=>setWalletCategory(event.target.value)}>{["Emergency","Education","Travel","Health","General"].map((category)=><option key={category}>{category}</option>)}</select></label><label>Budget Target Amount (₦)<input value={walletBudget} disabled={noTargetAmount} onChange={(event)=>setWalletBudget(event.target.value)} placeholder="e.g ₦1,500,000"/></label><label>Accent Color<select value={walletAccent} onChange={(event)=>setWalletAccent(event.target.value)}><option>Green</option><option>Blue</option><option>Purple</option><option>Orange</option></select><i className={`dest-accent-swatch is-${walletAccent.toLowerCase()}`}/></label><label className="dest-no-target"><input type="checkbox" checked={noTargetAmount} onChange={(event)=>setNoTargetAmount(event.target.checked)}/>No Targeted Amount</label></div>
+        <footer className="dest-create-modal-actions"><button type="submit">Save</button><button type="button" onClick={()=>{if(!walletName.trim()){document.querySelector('.dest-create-modal input[name="walletName"]')?.reportValidity();return;}createRule();}}>Create Rule</button></footer>
+      </form></div> : null}
     </main>
   </div>;
 }
