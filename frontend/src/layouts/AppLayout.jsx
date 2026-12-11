@@ -59,6 +59,7 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isKycRoute = location.pathname === "/verify-identity";
+  const isSetupRoute = location.pathname === "/dashboard" && new URLSearchParams(location.search).get("setup-checklist") === "1";
   const [kycStatus, setKycStatus] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   useEffect(() => {
@@ -74,7 +75,7 @@ export default function AppLayout() {
 
   return (
     <div className="ps-shell">
-      {!isKycRoute && <aside className="ps-sidebar">
+      {!isKycRoute && !isSetupRoute && <aside className="ps-sidebar">
         <Brand />
         <div className="ps-nav-caption">YOUR MONEY</div>
         <nav className="ps-nav" aria-label="Primary"><NavItems items={NAV} /></nav>
@@ -95,8 +96,8 @@ export default function AppLayout() {
         </div>
       </aside>}
 
-      <div className={`ps-workspace${isKycRoute ? " ps-workspace-kyc" : ""}`}>
-        {!isKycRoute && <header className="ps-topbar">
+      <div className={`ps-workspace${isKycRoute ? " ps-workspace-kyc" : isSetupRoute ? " ps-workspace-setup" : ""}`}>
+        {!isKycRoute && !isSetupRoute && <header className="ps-topbar">
           <button className="ps-mobile-brand" type="button" onClick={() => setMobileOpen((v) => !v)} aria-expanded={mobileOpen} aria-label="Open navigation"><img className="ps-brand-mark" src="/paysplit-mark.png" alt="" /><b>Paysplit</b></button>
           <div className="ps-breadcrumb">My account <span>/</span> <b>Personal</b></div>
           <div className="ps-topbar-actions">
@@ -105,11 +106,11 @@ export default function AppLayout() {
             <button className="ps-user-button" onClick={() => navigate("/settings")} type="button" aria-label="Profile and settings"><span className="ps-avatar">{initials}</span><span>{user?.full_name || "Account"}</span></button>
           </div>
         </header>}
-        {mobileOpen && !isKycRoute ? <div className="ps-mobile-menu"><nav className="ps-nav" aria-label="Mobile menu"><NavItems items={[...NAV, ...SECONDARY]} /></nav>{kycStatus ? <div className="ps-mobile-kyc">Identity status <StatusBadge status={kycStatus} /></div> : null}</div> : null}
+        {mobileOpen && !isKycRoute && !isSetupRoute ? <div className="ps-mobile-menu"><nav className="ps-nav" aria-label="Mobile menu"><NavItems items={[...NAV, ...SECONDARY]} /></nav>{kycStatus ? <div className="ps-mobile-kyc">Identity status <StatusBadge status={kycStatus} /></div> : null}</div> : null}
         <main className="ps-main"><Outlet context={{ refreshKyc: () => opsApi.kycStatus().then((d) => setKycStatus(d.status)) }} /></main>
       </div>
 
-      {!isKycRoute && <nav className="ps-bottom-nav" aria-label="Primary mobile navigation"><NavItems items={[NAV[0], NAV[1], NAV[3], NAV[4]]} mobile /></nav>}
+      {!isKycRoute && !isSetupRoute && <nav className="ps-bottom-nav" aria-label="Primary mobile navigation"><NavItems items={[NAV[0], NAV[1], NAV[3], NAV[4]]} mobile /></nav>}
     </div>
   );
 }

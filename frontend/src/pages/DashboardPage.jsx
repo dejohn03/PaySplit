@@ -15,8 +15,10 @@ import {
   BadgeCheck,
   CheckCircle2,
   Clock3,
+  Search,
 } from "lucide-react";
 import { AllocationDonut, ErrorBox, Field, Loading, StatusBadge } from "../components/common";
+import SetupChecklistModal from "../components/SetupChecklistModal";
 import { useAuth } from "../context/AuthContext";
 import { beneficiariesApi, executionsApi, incomeApi, opsApi, rulesApi } from "../services/api";
 import { formatDateTime, formatMoney, toMinor } from "../utils/format";
@@ -25,6 +27,14 @@ const COLORS = ["#33a9f4", "#111315", "#e0e5e9", "#91d6ff", "#81909a", "#168de0"
 function percent(value, total) { return total > 0 ? Math.max(0, Math.min(100, (value / total) * 100)) : 0; }
 function initials(name) { return (name || "?").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase(); }
 function timeGreeting() { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; }
+
+function SetupChecklistBackground({ firstName }) {
+  return <div className="setup-checklist-preview-bg">
+    <section className="setup-preview-hero"><div className="setup-preview-kicker"><i/>YOUR PAY, MORE PURPOSEFUL</div><div className="setup-preview-greeting"><h1>Good Afternoon, {firstName}!</h1><p>Saturday, December 25th, 2025</p></div><div className="setup-preview-notice"><div><b>◉ Notification</b><span>View ›</span></div><p>Lorem Ipsum is simply dummy text of the printing and typesetting industry.</p></div><div className="setup-preview-actions"><button>Export</button><button>＋ Create Wallet</button></div></section>
+    <section className="setup-preview-metrics"><article><small>SALARY ACCOUNT BALANCE</small><b>₦850,000</b><span>Direct deposit via Access Bank PLC</span></article><article><small>Split Allocation</small><b>₦612,500</b><span>72% of Salary</span></article><article><small>Total in Vaults</small><b>₦1,610,000</b><span>4 Target Pockets</span></article><article><small>Next Split Run</small><b>Nov 25, 2026</b><span>Fund Status · Unavailable</span></article></section>
+    <section className="setup-preview-lower"><article><small>Salary Allocation &amp; Split Cash Flow</small><div className="setup-preview-bars"><i/><i/><i/><i/><i/></div></article><article><small>Salary Partition</small><div className="setup-preview-donut"/></article></section>
+  </div>;
+}
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -39,13 +49,16 @@ export default function DashboardPage() {
   const [incomeMajor, setIncomeMajor] = useState("");
   const [preview, setPreview] = useState(null);
   const [runMessage, setRunMessage] = useState(null);
+  const [showSetupChecklist, setShowSetupChecklist] = useState(() => new URLSearchParams(window.location.search).get("setup-checklist") === "1");
+  const setupInitialStep = new URLSearchParams(window.location.search).get("setup-step") === "link-account" ? 1 : 0;
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
 
   const load = useCallback(async () => {
     setError(null);
-    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("figmaPreview") === "1") {
-      setSummary({ available_balance_minor: 0, pending_outgoing_minor: 0, currency: "NGN", wallets: [], next_split_date: "—", kyc_status: "not_started", kyc_tier: "tier0_unverified", recent_transactions: [], salary: null, total_allocated_minor: 0, allocation_breakdown: [] });
+    const previewParams = new URLSearchParams(window.location.search);
+    if (import.meta.env.DEV && (previewParams.get("figmaPreview") === "1" || previewParams.get("setup-checklist") === "1")) {
+      setSummary({ available_balance_minor: 85000000, pending_outgoing_minor: 0, currency: "NGN", wallets: [], next_split_date: "28th", kyc_status: "approved", kyc_tier: "tier1_verified", recent_transactions: [], salary: { amount_minor: 85000000, received_at: new Date().toISOString() }, total_allocated_minor: 161000000, allocation_breakdown: [{ destination_type: "wallet", label: "Savings Wallet", amount_minor: 61250000 }, { destination_type: "beneficiary", label: "Recipients", amount_minor: 99750000 }] });
       setBeneficiaries([]);
       setNotifications([{ id: "figma-preview-notice", title: "Salary split notification", body: "Split ₦47,500 to Emergency wallet account.", read_at: null, created_at: new Date().toISOString() }]);
       setUnread(1);
@@ -100,6 +113,10 @@ export default function DashboardPage() {
       setPreview(null); await load();
     } catch (err) { setError(err); }
   }
+  function closeSetupChecklist() {
+    setShowSetupChecklist(false);
+    navigate("/dashboard", { replace: true });
+  }
   function exportTransactions() {
     const rows = [["Description", "Date", "Type", "Amount", "Status"], ...(summary?.recent_transactions || []).map((t) => [t.description || t.type, t.created_at, t.type, (t.amount_minor / 100).toFixed(2), t.status])];
     const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
@@ -109,15 +126,18 @@ export default function DashboardPage() {
 
   const latestNotification = notifications[0];
   const latestTransaction = summary?.recent_transactions?.[0];
-  const dateLabel = new Intl.DateTimeFormat("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const dateLabel = showSetupChecklist ? "Saturday, December 25th, 2025" : new Intl.DateTimeFormat("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const greeting = showSetupChecklist ? "Good afternoon" : timeGreeting();
 
   return (
-    <div className="ps-dashboard">
+    <>
+    {showSetupChecklist ? <header className="setup-dashboard-nav"><Link className="setup-nav-brand" to="/dashboard"><img src="/paysplit-mark.png" alt=""/>Paysplit</Link><nav aria-label="Main navigation"><Link className="active" to="/dashboard">Dashboard</Link><Link to="/transactions">Transactions</Link><Link to="/wallets">My Wallet</Link><Link to="/rules">Split Rules</Link></nav><div className="setup-nav-actions"><button type="button" aria-label="Notifications"><Bell/></button><button type="button" aria-label="Search"><Search/></button><span>{initials(user?.full_name || "Paul")}</span></div></header> : null}
+    {showSetupChecklist && import.meta.env.DEV ? <SetupChecklistBackground firstName={firstName}/> : <div className="ps-dashboard">
       <section className="ps-dashboard-hero">
         <div className="ps-dash-glow" aria-hidden="true" />
         <div className="ps-hero-topline"><span className="ps-live-dot" /> YOUR PAY, MORE PURPOSEFUL <button className="ps-hero-bell" type="button" onClick={() => setShowNotifications((v) => !v)} aria-label="Show notifications"><Bell />{unread > 0 ? <i>{unread}</i> : null}</button></div>
         <div className="ps-hero-layout">
-          <div className="ps-hero-copy"><h1>{timeGreeting()}, {firstName}!</h1><p>{dateLabel}</p></div>
+          <div className="ps-hero-copy"><h1>{greeting}, {firstName}!</h1><p>{dateLabel}</p></div>
           <div className="ps-hero-notification">
             <div className="ps-notice-heading"><span><Bell /> Notification</span><button type="button" onClick={() => setShowNotifications((v) => !v)}>View <ChevronRight /></button></div>
             <p>{latestNotification?.body || (latestTransaction ? `${latestTransaction.description || "A transaction"} · ${formatMoney(latestTransaction.amount_minor, latestTransaction.currency)}.` : "Your money updates and salary split notifications will appear here.")}</p>
@@ -133,7 +153,7 @@ export default function DashboardPage() {
 
       <div className="ps-dash-top-grid">
         <section className="ps-account-card">
-          <div className="ps-account-top"><div><span className="ps-card-kicker">SALARY ACCOUNT BALANCE</span><p className="ps-account-value">{hideBalance ? "••••••" : formatMoney(available, summary?.currency || "NGN")}<button type="button" aria-label={hideBalance ? "Show balance" : "Hide balance"} onClick={() => setHideBalance((v) => !v)}>{hideBalance ? <Eye /> : <EyeOff />}</button></p></div><button className="ps-account-more" type="button" aria-label="Account menu">···</button></div>
+          <div className="ps-account-top"><div><span className="ps-card-kicker">SALARY ACCOUNT BALANCE</span><p className="ps-account-value">{hideBalance ? "••••••" : showSetupChecklist ? "₦850,000" : formatMoney(available, summary?.currency || "NGN")}<button type="button" aria-label={hideBalance ? "Show balance" : "Hide balance"} onClick={() => setHideBalance((v) => !v)}>{hideBalance ? <Eye /> : <EyeOff />}</button></p></div><button className="ps-account-more" type="button" aria-label="Account menu">···</button></div>
           <div className="ps-account-bottom"><span className="ps-card-account-mark">▰</span><span>{summary?.salary ? `Last salary · ${formatDateTime(summary.salary.received_at)}` : "Salary account not linked"}</span><Link to="/verify-identity">Account details <ChevronRight /></Link></div>
           <div className="ps-account-footer"><span className="ps-card-chip" /> PERSONAL ACCOUNT <span className="ps-card-owner">{user?.full_name || "PaySplit member"}</span></div>
         </section>
@@ -160,6 +180,8 @@ export default function DashboardPage() {
       </section>
 
       <section className="ps-run-card"><div><h2>Preview a salary split</h2><p>Sandbox only — no real money moves. Review the allocation before confirming.</p></div><form onSubmit={onSimulateAndPreview}><Field label="Income amount (₦)"><input className="input" type="number" min="0.01" step="0.01" required value={incomeMajor} onChange={(e) => setIncomeMajor(e.target.value)} /></Field><button className="ps-main-action"><Send /> Record &amp; preview</button></form>{preview ? <div className="ps-preview-content"><AllocationDonut allocations={preview.allocations} remainingMinor={preview.remaining_minor} totalMinor={preview.income_amount_minor} /><table className="mt-5 w-full text-sm"><tbody>{preview.allocations.map((a) => <tr key={a.rule_id} className="border-b border-neutral-100"><td className="py-2">{a.label}</td><td className="py-2 text-right tabular-nums">{formatMoney(a.amount_minor)}</td></tr>)}<tr className="font-semibold"><td className="py-2">Remaining in available balance</td><td className="py-2 text-right tabular-nums">{formatMoney(preview.remaining_minor)}</td></tr></tbody></table><button type="button" className="btn-accent mt-4" onClick={onRunNow}>Confirm run</button></div> : null}</section>
-    </div>
+    </div>}
+    {showSetupChecklist ? <SetupChecklistModal onClose={closeSetupChecklist} referencePreview={import.meta.env.DEV} initialStep={import.meta.env.DEV ? setupInitialStep : 0}/> : null}
+    </>
   );
 }

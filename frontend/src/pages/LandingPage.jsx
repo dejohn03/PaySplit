@@ -139,7 +139,6 @@ export default function LandingPage() {
       </section>
       {loginOpen ? (
         <div className="login-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeLogin(); }}>
-          <div className={`login-modal-caption${modalMode === "welcome" ? " is-welcome" : ""}`} aria-hidden="true">Modal</div>
           <section className={`login-modal${modalMode !== "login" ? ` is-${modalMode}` : ""}`} role="dialog" aria-modal="true" aria-labelledby="login-title">
             {modalMode !== "welcome" ? <button className="login-modal-close" type="button" aria-label="Close dialog" onClick={closeLogin}><X /></button> : null}
             {modalMode === "welcome" ? (

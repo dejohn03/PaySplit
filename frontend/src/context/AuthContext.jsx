@@ -10,7 +10,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let cancelled = false;
-    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("figmaPreview") === "1") {
+    const previewParams = new URLSearchParams(window.location.search);
+    if (import.meta.env.DEV && (previewParams.get("figmaPreview") === "1" || previewParams.get("preview") === "welcome")) {
       setUser({ id: "figma-preview-user", full_name: "Paul Clarke", email: "paul@example.test" });
       setLoading(false);
       return () => { cancelled = true; };
