@@ -115,3 +115,40 @@
 .setup-card-fields{display:grid;gap:9px}.setup-checklist-form .setup-card-number-label{margin:0}.setup-card-number{height:30px;margin-top:3px;padding:0 8px;border:1px solid #dce2e6;border-radius:7px;display:flex;align-items:center;gap:7px;background:#fff}.setup-card-number input{height:100%;min-width:0;flex:1;margin:0;padding:0;border:0;background:transparent;box-shadow:none!important;font-size:7px}.setup-card-number input::placeholder{color:#89939e}.setup-card-brands{display:flex;align-items:center;flex:none}.setup-card-brands i{width:10px;height:10px;border-radius:50%;background:#e84939}.setup-card-brands i+i{margin-left:-4px;background:#f2a63a;opacity:.88}.setup-card-details{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.setup-card-details>label{min-width:0}.setup-card-details>label>input,.setup-pin-input{height:30px;margin-top:3px;padding:0 8px;border:1px solid #dce2e6;border-radius:7px;background:#fff;font-size:7px;color:#75808a}.setup-card-details>label>input{width:100%}.setup-pin-input{display:flex;align-items:center;padding-right:5px}.setup-pin-input input{height:100%;width:100%;min-width:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none!important;font-size:7px}.setup-pin-input button{width:15px;height:18px;padding:0;border:0;background:transparent;color:#69757c;display:grid;place-items:center}.setup-pin-input button svg{width:10px;height:10px}.setup-bank-fields{display:grid;gap:9px}.setup-bank-fields label{display:grid}.setup-bank-fields input,.setup-bank-fields select{height:30px;margin-top:3px;padding:0 8px;border:1px solid #dce2e6;border-radius:7px;background:#fff;font-size:7px;color:#77838b}
 .setup-checklist-backdrop.is-link-account-preview{background-image:url('/setup-link-account-reference.png')}.setup-checklist-backdrop.is-link-account-preview .setup-checklist-modal{filter:brightness(.39)}.setup-checklist-backdrop.is-link-account-preview .setup-checklist-icon-image{filter:brightness(2.56)}
 @media(min-width:1000px){.setup-checklist-steps.is-five{width:630px}.setup-checklist-steps li.is-current:before{top:17px;left:calc(50% + 49px);width:12px;height:12px}.setup-checklist-modal.is-payment-step{height:734px;transform:translateY(4px)}.setup-checklist-form.is-payment-step{top:234px}.setup-checklist-form.is-payment-step h3{margin-bottom:20px}.setup-payment-options{gap:14px;margin-bottom:18px}.setup-payment-option{height:106px;padding:14px 34px 10px 14px;border-radius:14px}.setup-payment-copy{gap:6px}.setup-payment-copy b{font-size:12px;line-height:16px}.setup-payment-copy small{font-size:10px}.setup-payment-option>i{right:12px;top:14px;width:22px;height:22px}.setup-payment-option.selected>i{box-shadow:inset 0 0 0 6px #fff}.setup-card-fields{gap:18px}.setup-card-number{height:60px;margin-top:6px;padding:0 16px;gap:14px;border-radius:14px}.setup-card-number input{font-size:14px}.setup-card-brands i{width:20px;height:20px}.setup-card-brands i+i{margin-left:-8px}.setup-card-details{gap:16px}.setup-card-details>label>input,.setup-pin-input{height:60px;margin-top:6px;padding:0 16px;border-radius:14px;font-size:14px}.setup-pin-input{padding-right:10px}.setup-pin-input input{font-size:14px}.setup-pin-input button{width:30px;height:36px}.setup-pin-input button svg{width:20px;height:20px}.setup-bank-fields{gap:18px}.setup-bank-fields input,.setup-bank-fields select{height:60px;margin-top:6px;padding:0 16px;border-radius:14px;font-size:14px}}
+/* Wallet creation stage, matched to its supplied dashboard reference */
+.setup-checklist-backdrop.is-wallets-preview{background-image:url('/setup-wallets-reference.png')}
+.setup-checklist-backdrop.is-wallets-preview .setup-checklist-modal{height:316px;transform:none}
+.setup-checklist-modal.is-wallet-step{height:316px;transform:none}
+.setup-checklist-form.is-wallet-step{top:117px}
+.setup-checklist-form.is-wallet-step h3{margin-bottom:10px}
+.setup-wallet-fields{display:grid;gap:9px}
+.setup-wallet-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.setup-wallet-row label{position:relative;min-width:0}
+.setup-wallet-row input,.setup-wallet-row select{height:31px;margin-top:3px;padding:0 8px;border:1px solid #dce2e6;border-radius:7px;background:#fff;color:#3d454a;font-size:7px;outline:0}
+.setup-wallet-row input::placeholder{color:#89939e}
+.setup-wallet-row select{width:100%;padding-right:18px}
+.setup-wallet-row:nth-child(2) label:last-child select{padding-left:28px}
+.setup-wallet-color{position:absolute;left:8px;top:20px;width:15px;height:15px;border-radius:50%;background:#12b82b;pointer-events:none}
+.setup-wallet-color-blue{background:#33a9f4}.setup-wallet-color-purple{background:#8a5cf6}.setup-wallet-color-orange{background:#f29b38}
+.setup-wallet-no-target{display:flex!important;align-items:center;gap:4px;margin-top:-5px;font-size:7px!important;line-height:10px!important;color:#30383d!important}
+.setup-wallet-no-target input{flex:none;width:8px;height:8px;margin:0;padding:0;accent-color:#33a9f4}
+.setup-checklist-steps.is-wallet-progress li:first-child:before{content:none}
+.setup-checklist-steps.is-wallet-progress li.is-current:before{left:calc(50% + 35px)}
+@media(min-width:1000px){
+ .setup-checklist-backdrop.is-wallets-preview .setup-checklist-modal,.setup-checklist-modal.is-wallet-step{height:632px;transform:none}
+ .setup-checklist-form.is-wallet-step{top:234px}
+ .setup-checklist-form.is-wallet-step h3{margin-bottom:20px}
+ .setup-wallet-fields{gap:18px}
+ .setup-wallet-row{gap:20px}
+ .setup-wallet-row input,.setup-wallet-row select{height:62px;margin-top:6px;padding:0 16px;border-radius:14px;font-size:14px}
+ .setup-wallet-row select{padding-right:36px}
+ .setup-wallet-row:nth-child(2) label:last-child select{padding-left:56px}
+ .setup-wallet-color{left:16px;top:40px;width:30px;height:30px}
+ .setup-wallet-no-target{gap:8px;margin-top:-10px;font-size:14px!important;line-height:20px!important}
+ .setup-wallet-no-target input{width:16px;height:16px}
+}
+.setup-checklist-modal.is-wallet-step:before{content:"";position:absolute;z-index:0;top:0;left:0;right:0;height:26px;border-radius:11px 11px 0 0;background:url('/setup-wallets-modal-top.png') center/100% 100% no-repeat;-webkit-mask-image:linear-gradient(to bottom,#000 0 68%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0 68%,transparent 100%);pointer-events:none}
+.setup-checklist-modal.is-wallet-step>.setup-checklist-heading,.setup-checklist-modal.is-wallet-step>.setup-checklist-steps,.setup-checklist-modal.is-wallet-step>.setup-checklist-form{z-index:1}
+.setup-checklist-form.is-wallet-step h3{margin-bottom:12px}
+@media(min-width:1000px){.setup-checklist-modal.is-wallet-step:before{height:52px;border-radius:22px 22px 0 0}}
+@media(min-width:1000px){.setup-checklist-form.is-wallet-step h3{margin-bottom:24px}}

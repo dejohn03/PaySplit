@@ -50,7 +50,8 @@ export default function DashboardPage() {
   const [preview, setPreview] = useState(null);
   const [runMessage, setRunMessage] = useState(null);
   const [showSetupChecklist, setShowSetupChecklist] = useState(() => new URLSearchParams(window.location.search).get("setup-checklist") === "1");
-  const setupInitialStep = new URLSearchParams(window.location.search).get("setup-step") === "link-account" ? 1 : 0;
+  const setupStepParam = new URLSearchParams(window.location.search).get("setup-step");
+  const setupInitialStep = setupStepParam === "link-account" ? 1 : setupStepParam === "wallets" ? 2 : 0;
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
 

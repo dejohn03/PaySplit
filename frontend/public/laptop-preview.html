@@ -18,7 +18,7 @@
 </head>
 <body>
   <header class="toolbar"><div class="brand"><img class="brand-mark" src="/paysplit-mark.png" alt="" /><span>PaySplit</span><span class="divider"></span><span class="mode">14-inch laptop live preview</span></div><span class="resolution">1440 × 900 · 16:10</span></header>
-  <main class="stage"><div class="slot" id="slot"><div class="device" id="device"><div class="display"><span class="camera"></span><iframe title="PaySplit on a 14-inch laptop" src="/dashboard?preview=welcome&amp;setup-checklist=1&amp;setup-step=link-account&amp;app-frame=1" width="1440" height="900"></iframe></div><div class="hinge"></div><div class="base"><div class="trackpad"></div></div><div class="lip"></div></div></div></main>
+  <main class="stage"><div class="slot" id="slot"><div class="device" id="device"><div class="display"><span class="camera"></span><iframe title="PaySplit on a 14-inch laptop" src="/dashboard?preview=welcome&amp;setup-checklist=1&amp;setup-step=wallets&amp;app-frame=1" width="1440" height="900"></iframe></div><div class="hinge"></div><div class="base"><div class="trackpad"></div></div><div class="lip"></div></div></div></main>
   <script>
     (()=>{const slot=document.getElementById('slot'),device=document.getElementById('device'),stage=document.querySelector('.stage');function fit(){const scale=Math.min(1,(window.innerWidth-48)/1540,(stage.clientHeight-50)/1004);device.style.transform=`scale(${scale})`;slot.style.width=`${1540*scale}px`;slot.style.height=`${1004*scale}px`}window.addEventListener('resize',fit);fit()})();
   </script>
