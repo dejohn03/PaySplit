@@ -264,3 +264,41 @@
 .setup-checklist-form.is-rule-step .setup-rule-value{height:24px;margin-top:3px}
 .setup-rule-allocation{margin-top:6px}
 @media(min-width:1000px){.setup-rule-row input,.setup-rule-row select{margin-top:2px}.setup-checklist-form.is-rule-step .setup-rule-value{height:48px;margin-top:6px}.setup-rule-allocation{margin-top:12px}}
+@media(min-width:1000px){
+ .setup-checklist-modal.is-rule-step{width:678px;height:612px;transform:translate(4px,-5px);border-radius:25px/18px}
+ .setup-checklist-modal.is-rule-step:before{height:44px;border-radius:25px 25px 0 0}
+ .setup-checklist-modal.is-rule-step .setup-checklist-heading{top:32px}
+ .setup-checklist-modal.is-rule-step .setup-checklist-heading h2{font-size:18px;line-height:23px}
+ .setup-checklist-modal.is-rule-step .setup-checklist-heading p{margin-top:3.5px;font-size:11px;line-height:14px}
+ .setup-checklist-steps.is-rule-progress{width:490px;top:84px;height:76px}
+ .setup-checklist-steps.is-rule-progress li:after{top:16px}
+ .setup-checklist-steps.is-rule-progress .setup-checklist-icon-image{width:35px;height:35px}
+ .setup-checklist-steps.is-rule-progress li b{margin-top:3.5px;font-size:9.5px;line-height:12px}
+ .setup-checklist-steps.is-rule-progress li small{font-size:8px;line-height:10.5px}
+ .setup-checklist-form.is-rule-step{left:25px;right:25px;top:167px}
+ .setup-checklist-form.is-rule-step h3{margin-bottom:12px;font-size:14px;line-height:18px}
+ .setup-rule-fields{gap:10.5px}
+ .setup-rule-row{gap:20px}
+ .setup-rule-fields label{font-size:11px;line-height:16px}
+ .setup-rule-row input,.setup-rule-row select,.setup-rule-select-destination select,.setup-checklist-form.is-rule-step .setup-rule-value{height:42px;margin-top:3.5px;padding:0 15px;border-radius:15px/11px;font-size:12px}
+ .setup-rule-row select,.setup-rule-select-destination select{padding-right:30px}
+ .setup-rule-destination legend,.setup-rule-allocation legend{font-size:11px;line-height:14px}
+ .setup-rule-destination>div{gap:17.5px;margin-top:3.5px}
+ .setup-rule-destination-option{height:49px;gap:10px;padding:5px 30px 5px 10px;border-radius:15px/11px}
+ .setup-rule-destination-icon{width:23px;height:23px;border-radius:8px}
+ .setup-rule-destination-icon svg{width:14px;height:14px}
+ .setup-rule-destination-option>span{gap:2px}
+ .setup-rule-destination-option b{font-size:9px;line-height:11px}
+ .setup-rule-destination-option small{font-size:7px;line-height:9px}
+ .setup-rule-destination-option em{right:10px;top:7px;width:14px;height:14px}
+ .setup-rule-destination-option.selected em{box-shadow:inset 0 0 0 3.5px #fff}
+ .setup-rule-method{gap:7.5px;margin-top:3.5px}
+ .setup-rule-method button{height:26px;padding:0 12.5px;border-radius:12px;font-size:8.5px}
+ .setup-rule-allocation{margin-top:10.5px}
+ .setup-checklist-form.is-rule-step .setup-rule-value{margin-top:5px}
+ .setup-checklist-modal.is-rule-step .setup-checklist-footer{left:-25px;right:-25px;height:77px;padding:17.5px}
+ .setup-checklist-modal.is-rule-step .setup-checklist-footer .setup-next{height:42px;border-radius:15px/11px;font-size:10.5px}
+}
+body:has(.setup-checklist-backdrop.is-rule-preview){overflow:hidden}
+.setup-checklist-modal.is-rule-step:before{height:18px}
+@media(min-width:1000px){.setup-checklist-modal.is-rule-step:before{height:32px}}
