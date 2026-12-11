@@ -5,6 +5,8 @@ import {
   BadgeCheck,
   Bell,
   CircleHelp,
+  Copy,
+  X,
   House,
   LayoutDashboard,
   LogOut,
@@ -63,16 +65,35 @@ export default function AppLayout() {
   const isSetupRoute = location.pathname === "/dashboard" && (setupParams.get("setup-checklist") === "1" || setupParams.get("setup-dashboard") === "1");
   const [kycStatus, setKycStatus] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [copiedAccount, setCopiedAccount] = useState(false);
   useEffect(() => {
     let cancelled = false;
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "welcome") {
+      setKycStatus("approved");
+      return () => { cancelled = true; };
+    }
     opsApi.kycStatus().then((data) => { if (!cancelled) setKycStatus(data.status); }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
+  useEffect(() => { setShowProfileMenu(false); }, [location.pathname]);
+  useEffect(() => {
+    if (!showProfileMenu) return undefined;
+    const onKeyDown = (event) => { if (event.key === "Escape") setShowProfileMenu(false); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showProfileMenu]);
   async function onLogout() {
     await logout();
     navigate("/login");
   }
   const initials = (user?.full_name || user?.email || "?").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+  const accountNumber = user?.account_number || user?.accountNumber || "";
+  const tierLabel = user?.kyc_tier || (kycStatus === "approved" ? "Tier 1" : kycStatus ? "Tier 0" : "Verification pending");
+  async function onCopyAccountNumber() {
+    if (!accountNumber || !navigator.clipboard?.writeText) return;
+    try { await navigator.clipboard.writeText(String(accountNumber)); setCopiedAccount(true); window.setTimeout(() => setCopiedAccount(false), 1500); } catch { /* Clipboard may be blocked by the browser. */ }
+  }
 
   return (
     <div className="ps-shell">
@@ -104,9 +125,22 @@ export default function AppLayout() {
           <div className="ps-topbar-actions">
             <span className="ps-current-date">{new Intl.DateTimeFormat("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span>
             <button className="ps-notification-button" onClick={() => navigate("/settings")} type="button" aria-label="Notifications"><Bell /><i /></button>
-            <button className="ps-user-button" onClick={() => navigate("/settings")} type="button" aria-label="Profile and settings"><span className="ps-avatar">{initials}</span><span>{user?.full_name || "Account"}</span></button>
+            <button className="ps-user-button" onClick={() => setShowProfileMenu((open) => !open)} type="button" aria-label="Open account menu" aria-haspopup="dialog" aria-expanded={showProfileMenu}><span className="ps-avatar">{initials}</span><span>{user?.full_name || "Account"}</span></button>
           </div>
         </header>}
+        {showProfileMenu && !isKycRoute && !isSetupRoute ? <>
+          <button className="ps-profile-backdrop" type="button" aria-label="Close account menu" onClick={() => setShowProfileMenu(false)} />
+          <section className="ps-profile-popover" role="dialog" aria-modal="true" aria-label="Account details">
+            <button className="ps-profile-close" type="button" aria-label="Close account menu" onClick={() => setShowProfileMenu(false)}><X /></button>
+            <div className="ps-profile-popover-head"><span className="ps-avatar">{initials}</span><span><b>{user?.full_name || "Your account"}</b><small>{tierLabel}</small></span></div>
+            <div className="ps-profile-details">
+              <div><small>Account Number</small><strong>{accountNumber || "Not assigned"}</strong>{accountNumber ? <button type="button" className="ps-copy-account" onClick={onCopyAccountNumber} aria-label="Copy account number"><Copy />{copiedAccount ? <em>Copied</em> : null}</button> : null}</div>
+              <div><small>Account Name</small><strong>{user?.full_name || "—"}</strong></div>
+              <div><small>Bank Name</small><strong>{user?.bank_name || user?.bankName || "PaySplit"}</strong></div>
+            </div>
+            <div className="ps-profile-popover-actions"><button type="button" onClick={onLogout}>Log Out</button><button type="button" onClick={() => navigate("/settings")}>View Profile</button></div>
+          </section>
+        </> : null}
         {mobileOpen && !isKycRoute && !isSetupRoute ? <div className="ps-mobile-menu"><nav className="ps-nav" aria-label="Mobile menu"><NavItems items={[...NAV, ...SECONDARY]} /></nav>{kycStatus ? <div className="ps-mobile-kyc">Identity status <StatusBadge status={kycStatus} /></div> : null}</div> : null}
         <main className="ps-main"><Outlet context={{ refreshKyc: () => opsApi.kycStatus().then((d) => setKycStatus(d.status)) }} /></main>
       </div>
