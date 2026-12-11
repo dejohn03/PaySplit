@@ -70,6 +70,7 @@ export default function AppLayout() {
   const isKycRoute = location.pathname === "/verify-identity";
   const setupParams = new URLSearchParams(location.search);
   const isSetupRoute = location.pathname === "/dashboard" && (setupParams.get("setup-checklist") === "1" || setupParams.get("setup-dashboard") === "1");
+  const isTransactionsReference = import.meta.env.DEV && location.pathname === "/transactions" && setupParams.get("transactionsPreview") === "1";
   const [kycStatus, setKycStatus] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -111,7 +112,7 @@ export default function AppLayout() {
 
   return (
     <div className="ps-shell">
-      {!isKycRoute && !isSetupRoute && <aside className="ps-sidebar">
+      {!isKycRoute && !isSetupRoute && !isTransactionsReference && <aside className="ps-sidebar">
         <Brand />
         <div className="ps-nav-caption">YOUR MONEY</div>
         <nav className="ps-nav" aria-label="Primary"><NavItems items={NAV} /></nav>
@@ -132,8 +133,8 @@ export default function AppLayout() {
         </div>
       </aside>}
 
-      <div className={`ps-workspace${isKycRoute ? " ps-workspace-kyc" : isSetupRoute ? " ps-workspace-setup" : ""}`}>
-        {!isKycRoute && !isSetupRoute && <header className="ps-topbar">
+      <div className={`ps-workspace${isKycRoute ? " ps-workspace-kyc" : isSetupRoute ? " ps-workspace-setup" : isTransactionsReference ? " ps-workspace-transactions-reference" : ""}`}>
+        {!isKycRoute && !isSetupRoute && !isTransactionsReference && <header className="ps-topbar">
           <button className="ps-mobile-brand" type="button" onClick={() => setMobileOpen((v) => !v)} aria-expanded={mobileOpen} aria-label="Open navigation"><img className="ps-brand-mark" src="/paysplit-mark.png" alt="" /><b>Paysplit</b></button>
           <div className="ps-breadcrumb">My account <span>/</span> <b>Personal</b></div>
           <div className="ps-topbar-actions">
@@ -163,11 +164,11 @@ export default function AppLayout() {
             <div className="ps-logout-confirm-actions"><button type="button" onClick={() => setShowLogoutConfirm(false)}>Cancel</button><button type="button" onClick={onLogout}>Sign out</button></div>
           </section>
         </> : null}
-        {mobileOpen && !isKycRoute && !isSetupRoute ? <div className="ps-mobile-menu"><nav className="ps-nav" aria-label="Mobile menu"><NavItems items={[...NAV, ...SECONDARY]} /></nav>{kycStatus ? <div className="ps-mobile-kyc">Identity status <StatusBadge status={kycStatus} /></div> : null}</div> : null}
+        {mobileOpen && !isKycRoute && !isSetupRoute && !isTransactionsReference ? <div className="ps-mobile-menu"><nav className="ps-nav" aria-label="Mobile menu"><NavItems items={[...NAV, ...SECONDARY]} /></nav>{kycStatus ? <div className="ps-mobile-kyc">Identity status <StatusBadge status={kycStatus} /></div> : null}</div> : null}
         <main className="ps-main"><Outlet context={{ refreshKyc: () => opsApi.kycStatus().then((d) => setKycStatus(d.status)) }} /></main>
       </div>
 
-      {!isKycRoute && !isSetupRoute && <nav className="ps-bottom-nav" aria-label="Primary mobile navigation"><NavItems items={[NAV[0], NAV[1], NAV[3], NAV[4]]} mobile /></nav>}
+      {!isKycRoute && !isSetupRoute && !isTransactionsReference && <nav className="ps-bottom-nav" aria-label="Primary mobile navigation"><NavItems items={[NAV[0], NAV[1], NAV[3], NAV[4]]} mobile /></nav>}
     </div>
   );
 }
