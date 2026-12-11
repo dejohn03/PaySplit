@@ -73,6 +73,7 @@ export default function AppLayout() {
   const [kycStatus, setKycStatus] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [copiedAccount, setCopiedAccount] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -83,15 +84,19 @@ export default function AppLayout() {
     opsApi.kycStatus().then((data) => { if (!cancelled) setKycStatus(data.status); }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
-  useEffect(() => { setShowProfileMenu(false); }, [location.pathname]);
+  useEffect(() => { setShowProfileMenu(false); setShowLogoutConfirm(false); }, [location.pathname]);
   useEffect(() => {
-    if (!showProfileMenu) return undefined;
-    const onKeyDown = (event) => { if (event.key === "Escape") setShowProfileMenu(false); };
+    if (!showProfileMenu && !showLogoutConfirm) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") { setShowProfileMenu(false); setShowLogoutConfirm(false); }
+    };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showProfileMenu]);
+  }, [showProfileMenu, showLogoutConfirm]);
+  function requestLogout() { setShowProfileMenu(false); setShowLogoutConfirm(true); }
   async function onLogout() {
-    await logout();
+    setShowLogoutConfirm(false);
+    try { await logout(); } catch { /* Clear the local session and return to login even if the server is unavailable. */ }
     navigate("/login");
   }
   const initials = (user?.full_name || user?.email || "?").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
@@ -122,7 +127,7 @@ export default function AppLayout() {
           <div className="ps-profile">
             <span className="ps-avatar">{initials}</span>
             <span className="ps-profile-copy"><b>{user?.full_name || "Your account"}</b><small>Personal account</small></span>
-            <button className="ps-logout" type="button" onClick={onLogout} title="Sign out" aria-label="Sign out"><LogOut /></button>
+            <button className="ps-logout" type="button" onClick={requestLogout} title="Sign out" aria-label="Sign out"><LogOut /></button>
           </div>
         </div>
       </aside>}
@@ -147,7 +152,15 @@ export default function AppLayout() {
               <div><small>Account Name</small><strong>{user?.full_name || "—"}</strong></div>
               <div><small>Bank Name</small><strong>{bankName}</strong></div>
             </div>
-            <div className="ps-profile-popover-actions"><button type="button" onClick={onLogout}>Log Out</button><button type="button" onClick={() => navigate("/settings")}>View Profile</button></div>
+            <div className="ps-profile-popover-actions"><button type="button" onClick={requestLogout}>Log Out</button><button type="button" onClick={() => navigate("/settings")}>View Profile</button></div>
+          </section>
+        </> : null}
+        {showLogoutConfirm && !isKycRoute && !isSetupRoute ? <>
+          <button className={`ps-logout-confirm-backdrop${isProfileReferencePreview ? " is-reference-preview" : ""}`} type="button" aria-label="Cancel sign out" onClick={() => setShowLogoutConfirm(false)} />
+          <section className={`ps-logout-confirm${isProfileReferencePreview ? " is-reference-preview" : ""}`} role="dialog" aria-modal="true" aria-labelledby="logout-confirm-title">
+            <h2 id="logout-confirm-title">Sign out of Paysplit?</h2>
+            <p>If you sign out, you’ll need to sign in again to access your account.</p>
+            <div className="ps-logout-confirm-actions"><button type="button" onClick={() => setShowLogoutConfirm(false)}>Cancel</button><button type="button" onClick={onLogout}>Sign out</button></div>
           </section>
         </> : null}
         {mobileOpen && !isKycRoute && !isSetupRoute ? <div className="ps-mobile-menu"><nav className="ps-nav" aria-label="Mobile menu"><NavItems items={[...NAV, ...SECONDARY]} /></nav>{kycStatus ? <div className="ps-mobile-kyc">Identity status <StatusBadge status={kycStatus} /></div> : null}</div> : null}
