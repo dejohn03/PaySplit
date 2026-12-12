@@ -1,4 +1,6 @@
-const BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+// Default to same-origin requests; the Vite dev/preview server proxies /api to FastAPI.
+// Set VITE_API_BASE_URL only when the deployed API lives on a separate public origin.
+const BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 let accessToken = null;
 export function setAccessToken(token) {

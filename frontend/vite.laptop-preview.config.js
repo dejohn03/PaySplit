@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
+const frontendDir = fileURLToPath(new URL(".", import.meta.url));
 const laptopPreviewHtml = fileURLToPath(new URL("./public/laptop-preview.html", import.meta.url));
+const apiProxy = (target) => ({ "/api": { target, changeOrigin: true }, "/health": { target, changeOrigin: true } });
 
 function laptopPreviewEntry() {
   return {
@@ -24,12 +26,17 @@ function laptopPreviewEntry() {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), laptopPreviewEntry()],
-  server: {
-    host: "0.0.0.0",
-    port: 5174,
-    strictPort: true,
-    allowedHosts: true,
-  },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, frontendDir, "");
+  const apiTarget = env.API_PROXY_TARGET || "http://127.0.0.1:8000";
+  return {
+    plugins: [react(), laptopPreviewEntry()],
+    server: {
+      host: "0.0.0.0",
+      port: 5174,
+      strictPort: true,
+      allowedHosts: true,
+      proxy: apiProxy(apiTarget),
+    },
+  };
 });
