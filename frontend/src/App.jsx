@@ -11,12 +11,14 @@ import {
   VerifyEmailPage,
 } from "./pages/AuthPages";
 import DashboardPage from "./pages/DashboardPage";
+import LandingPage from "./pages/LandingPage";
 import HelpPage from "./pages/HelpPage";
 import { BeneficiariesPage, WalletsPage } from "./pages/DestinationsPages";
 import KycPage from "./pages/KycPage";
 import RulesPage from "./pages/RulesPage";
 import SettingsPage from "./pages/SettingsPage";
 import TransactionsPage from "./pages/TransactionsPage";
+import ReferencePreviewRoute from "./pages/ReferencePreviews";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -28,7 +30,7 @@ function ProtectedRoute({ children }) {
 function PublicOnlyRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <Loading message="Restoring your session…" />;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/dashboard" replace />;
   return children;
 }
 
@@ -37,13 +39,15 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/reference/:screen?/:sub?" element={<ReferencePreviewRoute />} />
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
           <Route path="/register" element={<PublicOnlyRoute><RegisterPage /></PublicOnlyRoute>} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
-            <Route path="/" element={<DashboardPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/wallets" element={<WalletsPage />} />
             <Route path="/beneficiaries" element={<BeneficiariesPage />} />
             <Route path="/rules" element={<RulesPage />} />

@@ -69,7 +69,7 @@ cp .env.example .env           # adjust credentials; provider keys stay blank/sa
 docker compose up -d           # PostgreSQL; schema.sql + seed.sql initialise on first start
 ```
 
-Environment files: the root `.env` is read by Docker Compose and by the backend (the backend settings loader checks both the working directory and the repo root, so `uvicorn` works from the repo root or from `backend/`). The frontend instead reads `frontend/.env.local` — copy `VITE_API_BASE_URL` there if your API is not on `http://localhost:8000`.
+Environment files: the root `.env` is read by Docker Compose and by the backend (the backend settings loader checks both the working directory and the repo root, so `uvicorn` works from the repo root or from `backend/`). The frontend defaults to same-origin `/api` requests; Vite proxies them to FastAPI at `http://127.0.0.1:8000`. Copy `frontend/.env.example` to `frontend/.env.local` to set `API_PROXY_TARGET` if the backend runs elsewhere. Set `VITE_API_BASE_URL` only when a deployed frontend must call a separate public API origin.
 
 Database note: a Compose-initialized database already matches the Alembic baseline — run `alembic stamp head` against it before any `alembic upgrade` (see `docs/Database-Design.md` §6 baseline procedure).
 

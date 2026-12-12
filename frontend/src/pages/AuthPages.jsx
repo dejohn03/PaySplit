@@ -57,7 +57,7 @@ export function LoginPage() {
     setError(null);
     try {
       await login(email, password);
-      navigate("/");
+      navigate("/dashboard");
     } catch (err) {
       setError(err);
     } finally {
@@ -81,7 +81,7 @@ export function LoginPage() {
     setError(null);
     try {
       await verifyOtp(email, code);
-      navigate("/");
+      navigate("/dashboard");
     } catch (err) {
       setError(err);
     } finally {
@@ -124,7 +124,8 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ full_name: "", email: "", password: "" });
+  const [searchParams] = useSearchParams();
+  const [form, setForm] = useState(() => ({ full_name: searchParams.get("full_name") || "", email: searchParams.get("email") || "", password: "" }));
   const [error, setError] = useState(null);
   const [done, setDone] = useState(false);
 
