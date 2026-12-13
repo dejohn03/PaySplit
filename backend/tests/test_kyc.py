@@ -91,7 +91,7 @@ def test_kyc_endpoints_without_provider(env):
 
 
 def test_kyc_webhook_updates_status_and_dedupes(env, monkeypatch):
-    monkeypatch.setattr(get_settings(), "dojah_secret_key", "kyc-secret")
+    monkeypatch.setattr(get_settings(), "dojah_webhook_secret", "kyc-secret")
     client, factory = env
     user_id, _ = _user_headers(factory)
     with Session(factory.kw["bind"]) as db:
@@ -99,7 +99,11 @@ def test_kyc_webhook_updates_status_and_dedupes(env, monkeypatch):
                                provider_reference="abc-123", status="pending"))
         db.commit()
 
-    payload = {"id": "evt-1", "data": {"reference": "abc-123", "status": "approved"}}
+    payload = {
+        "id": "evt-1", "reference_id": "abc-123", "verification_status": "Completed",
+        "status": True,
+        "data": {"government_data": {"status": True}, "selfie": {"status": True}},
+    }
     raw = json.dumps(payload).encode()
     signature = hmac.new(b"kyc-secret", raw, hashlib.sha256).hexdigest()
     headers = {"x-webhook-signature": signature}
@@ -113,3 +117,86 @@ def test_kyc_webhook_updates_status_and_dedupes(env, monkeypatch):
     with Session(factory.kw["bind"]) as db:
         row = db.scalar(select(KycVerification))
         assert row.status == "approved" and row.verified_at is not None
+
+
+def test_dojah_widget_completion_requires_identity_and_liveness(env, monkeypatch):
+    monkeypatch.setattr(get_settings(), "dojah_webhook_secret", "widget-secret")
+    client, factory = env
+    user_id, _ = _user_headers(factory)
+    with Session(factory.kw["bind"]) as db:
+        db.add_all([
+            KycVerification(user_id=user_id, provider="dojah", provider_reference="ref-pass", status="pending"),
+            KycVerification(user_id=user_id, provider="dojah", provider_reference="ref-fail", status="pending"),
+        ])
+        db.commit()
+
+    def post(payload):
+        raw = json.dumps(payload, separators=(",", ":")).encode()
+        signature = hmac.new(b"widget-secret", raw, hashlib.sha256).hexdigest()
+        return client.post("/api/v1/webhooks/kyc/dojah", content=raw,
+                           headers={"x-dojah-signature": signature})
+
+    passed = {
+        "reference_id": "ref-pass", "verification_status": "Completed", "status": True,
+        "data": {"government_data": {"status": True}, "selfie": {"status": True}},
+    }
+    assert post(passed).status_code == 200
+    # Delayed non-terminal deliveries must not undo an approved session.
+    assert post({"id": "evt-late", "reference_id": "ref-pass",
+                 "verification_status": "Ongoing", "status": False, "data": {}}).status_code == 200
+
+    failed_liveness = {
+        "reference_id": "ref-fail", "verification_status": "Completed", "status": False,
+        "data": {"government_data": {"status": True}, "selfie": {"status": False}},
+    }
+    assert post(failed_liveness).status_code == 200
+
+    with Session(factory.kw["bind"]) as db:
+        rows = {row.provider_reference: row for row in db.scalars(select(KycVerification)).all()}
+        assert rows["ref-pass"].status == "approved"
+        assert rows["ref-pass"].verified_at is not None
+        assert rows["ref-fail"].status == "rejected"
+        assert rows["ref-fail"].verified_at is None
+
+
+def test_dojah_completed_without_required_steps_stays_in_review(env, monkeypatch):
+    monkeypatch.setattr(get_settings(), "dojah_webhook_secret", "widget-secret")
+    client, factory = env
+    user_id, _ = _user_headers(factory)
+    with Session(factory.kw["bind"]) as db:
+        db.add(KycVerification(user_id=user_id, provider="dojah",
+                               provider_reference="ref-incomplete", status="pending"))
+        db.commit()
+    payload = {"reference_id": "ref-incomplete", "verification_status": "Completed", "status": True,
+               "data": {"government_data": {"status": True}}}
+    raw = json.dumps(payload).encode()
+    signature = hmac.new(b"widget-secret", raw, hashlib.sha256).hexdigest()
+    response = client.post("/api/v1/webhooks/kyc/dojah", content=raw,
+                           headers={"x-dojah-signature": signature})
+    assert response.status_code == 200
+    with Session(factory.kw["bind"]) as db:
+        row = db.scalar(select(KycVerification).where(KycVerification.provider_reference == "ref-incomplete"))
+        assert row.status == "in_review"
+        assert row.verified_at is None
+
+
+def test_dojah_session_returns_only_public_widget_config(env, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "dojah_app_id", "app-public-id")
+    monkeypatch.setattr(settings, "dojah_public_key", "public-widget-key")
+    monkeypatch.setattr(settings, "dojah_widget_id", "published-widget-id")
+    monkeypatch.setattr(settings, "dojah_webhook_secret", "server-webhook-secret")
+    monkeypatch.setattr(settings, "dojah_secret_key", "server-api-secret")
+    client, _factory = env
+    _user_id, headers = _user_headers(_factory)
+
+    response = client.post("/api/v1/kyc/sessions", headers=headers)
+    assert response.status_code == 201
+    data = response.json()
+    assert data["status"] == "pending"
+    assert data["widget"] == {
+        "app_id": "app-public-id", "public_key": "public-widget-key",
+        "widget_id": "published-widget-id", "type": "custom",
+    }
+    assert "server-webhook-secret" not in response.text
+    assert "server-api-secret" not in response.text
