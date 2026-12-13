@@ -72,6 +72,10 @@ def refresh_status(
     latest = latest_verification(db, user)
     if latest is None or provider is None or not latest.provider_reference:
         return latest
+    # Dojah EasyOnboard is webhook-authoritative; polling must not overwrite a
+    # verified state with the adapter's intentionally non-authoritative pending.
+    if latest.provider == "dojah":
+        return latest
     try:
         result = provider.get_status(latest.provider_reference)
     except Exception:
@@ -82,6 +86,10 @@ def refresh_status(
 
 def _apply_status(db: Session, verification: KycVerification, new_status: str) -> KycVerification:
     if verification.status == new_status:
+        return verification
+    # Terminal outcomes are immutable for a session. A retry creates a new row,
+    # so a delayed provider event must never undo an approval or rejection.
+    if verification.status in {"approved", "rejected", "requires_action"}:
         return verification
     verification.status = new_status
     now = datetime.now(timezone.utc)

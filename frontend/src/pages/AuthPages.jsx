@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ErrorBox, Field } from "../components/common";
+import BrandLogo from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { authApi } from "../services/api";
 
@@ -12,8 +13,7 @@ function AuthShell({ title, children }) {
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-accent/30 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
         <div className="relative flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-xl font-bold shadow-lift">₦</span>
-          <span className="text-xl font-bold tracking-tight">PaySplit</span>
+          <BrandLogo size="auth" tone="light"/>
         </div>
         <div className="relative max-w-lg">
           <h2 className="text-4xl font-bold leading-tight tracking-tight">
@@ -32,7 +32,7 @@ function AuthShell({ title, children }) {
       </section>
       <section className="flex items-center justify-center bg-surface px-4 py-10">
         <div className="w-full max-w-md rounded-3xl border border-neutral-200/80 bg-white p-7 shadow-lift">
-          <h1 className="text-lg font-bold tracking-tight text-ink lg:hidden">PaySplit</h1>
+          <BrandLogo size="auth-mobile" tone="dark"/>
           <h2 className="mt-1 text-xl font-bold tracking-tight text-ink">{title}</h2>
           <div className="mt-6">{children}</div>
         </div>

@@ -1,4 +1,4 @@
-"""KYC endpoints (docs/API-Documentation.md §3)."""
+"""KYC session and status endpoints."""
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -9,6 +9,7 @@ from app.integrations.verification.router import get_verification_provider
 from app.models import User
 from app.security.dependencies import get_current_user
 from app.services import kyc_service
+from app.config import get_settings
 
 router = APIRouter(prefix="/kyc", tags=["kyc"])
 
@@ -22,12 +23,20 @@ def start_kyc_session(
     if provider is None:
         raise ApiError(502, "PROVIDER_ERROR", "Identity verification is not available for your region yet.")
     verification, redirect_url = kyc_service.start_verification(db, user, provider)
+    settings = get_settings()
+    # These are widget-only public identifiers. API and webhook secrets stay server-side.
     return {
         "id": str(verification.id),
         "provider": verification.provider,
         "provider_reference": verification.provider_reference,
         "status": verification.status,
         "redirect_url": redirect_url,
+        "widget": {
+            "app_id": settings.dojah_app_id,
+            "public_key": settings.dojah_public_key or settings.dojah_api_key,
+            "widget_id": settings.dojah_widget_id,
+            "type": "custom",
+        },
     }
 
 

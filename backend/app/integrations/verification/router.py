@@ -1,4 +1,4 @@
-"""Region router: selects the verification adapter by user country (Scope §3.1)."""
+"""Region router: selects the adapter by user country."""
 
 from app.config import get_settings
 from app.integrations.verification.dojah import DojahVerificationProvider
@@ -7,9 +7,11 @@ from app.integrations.verification.port import VerificationProvider
 
 def get_verification_provider(country_code: str) -> VerificationProvider | None:
     settings = get_settings()
-    code = (country_code or "").upper()
-    if code == "NG" and settings.dojah_api_key:
+    if (country_code or "").upper() == "NG" and all((
+        settings.dojah_app_id,
+        settings.dojah_public_key or settings.dojah_api_key,
+        settings.dojah_widget_id,
+        settings.dojah_webhook_secret,
+    )):
         return DojahVerificationProvider()
-    # International adapter belongs to the international track (Scope §3.1);
-    # this Full-Stack submission implements the Nigeria path only.
     return None

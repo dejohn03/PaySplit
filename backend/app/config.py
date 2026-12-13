@@ -39,8 +39,14 @@ class Settings(BaseSettings):
     # Provider sandboxes (blank = integration disabled). See docs/Tool-Choices.md.
     paystack_secret_key: str = ""
     paystack_public_key: str = ""
-    dojah_api_key: str = ""
-    dojah_secret_key: str = ""
+    # Dojah EasyOnboard hosted KYC widget (public values are safe in frontend).
+    dojah_api_key: str = ""  # Legacy alias; prefer dojah_public_key.
+    dojah_public_key: str = ""
+    dojah_app_id: str = ""
+    dojah_widget_id: str = ""
+    # Separate from the Dojah API secret; used only to verify signed webhooks.
+    dojah_webhook_secret: str = ""
+    dojah_secret_key: str = ""  # Legacy/API secret; never expose to the frontend.
     payout_encryption_key: str = "change-me-generate-a-fernet-key"
     brevo_api_key: str = ""
     # Must be a sender verified in the Brevo dashboard (no custom domain needed).

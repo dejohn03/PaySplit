@@ -409,3 +409,23 @@ body:has(.setup-complete-viewport){overflow:hidden}
 .dest-create-head{position:relative;display:grid;place-items:center;border-bottom:0}.dest-create-head h2{margin:0;font-size:8px;line-height:10px;font-weight:600;color:#161c20}.dest-create-head>button{position:absolute;right:8px;top:7px;width:11px;height:11px;padding:0;border:0;background:transparent;color:#58636b;font-size:9px;line-height:10px}
 .dest-create-fields{padding:0 8px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:28px 28px 8px;column-gap:6px;row-gap:7px}.dest-create-fields label{position:relative;display:grid;align-content:start;gap:3px;min-width:0;color:#2c343a;font-size:4px;line-height:5px}.dest-create-fields input,.dest-create-fields select{width:100%;height:20px;min-width:0;margin:0;padding:0 5px;border:1px solid #e0e5e8;border-radius:4px;background:#fff;color:#59656d;font-size:4.5px;line-height:normal;outline:0}.dest-create-fields select{appearance:none;padding-right:12px}.dest-create-fields label:nth-child(4)::after{content:"";position:absolute;right:7px;top:19px;width:5px;height:5px;border-right:1px solid #78848c;border-bottom:1px solid #78848c;transform:rotate(45deg);pointer-events:none}.dest-create-fields label:nth-child(4){grid-template-columns:1fr}.dest-accent-swatch{position:absolute;left:6px;top:17px;width:12px;height:12px;border-radius:50%;background:#16b62a;pointer-events:none}.dest-accent-swatch.is-blue{background:#2c9ff0}.dest-accent-swatch.is-purple{background:#8a3dea}.dest-accent-swatch.is-orange{background:#f28b2d}.dest-create-fields label:nth-child(4) select{padding-left:21px}.dest-create-fields .dest-no-target{grid-column:1 / -1;display:flex;align-items:center;gap:3px;height:10px;font-size:4px;line-height:6px}.dest-create-fields .dest-no-target input{appearance:none;width:7px;height:7px;padding:0;border-radius:2px;flex:none}.dest-create-fields .dest-no-target input:checked{background:#33a9f4;border-color:#33a9f4;box-shadow:inset 0 0 0 1px white}
 .dest-create-modal-actions{height:41px;padding:11px 8px 0;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid #edf0f2}.dest-create-modal-actions button{height:21px;padding:0;border:1px solid #e4e8eb;border-radius:4px;background:#fff;color:#59646c;font-size:4.5px}.dest-create-modal-actions button:last-child{border-color:#34a9f4;background:#34a9f4;color:#fff}
+
+
+/* PaySplit horizontal brand lockup generated from the logo supplied by the user. */
+.brand-logo{display:block;flex:none;height:auto;max-width:100%;object-fit:contain}
+.brand-logo--app{width:112px}
+.brand-logo--landing{width:100px}
+.brand-logo--marketing{width:150px}
+.brand-logo--auth{width:160px}
+.brand-logo--auth-mobile{width:125px}
+.brand-logo--modal{width:100px}
+.brand-logo--reference{width:99px}
+.brand-logo--compact{width:42px}
+.brand-logo--tiny{width:58px}
+.ps-brand .brand-logo{width:112px}
+.ps-mobile-brand .brand-logo{width:112px}
+.kyc-brand .brand-logo{width:60px}
+.setup-nav-brand .brand-logo{width:72px}
+.tx-reference-brand .brand-logo,.dest-reference-brand .brand-logo{width:42px}
+.login-modal-brand .brand-logo{width:100px}
+@media(max-width:700px){.mp-split-brand .brand-logo{width:110px}.login-modal-brand .brand-logo{width:100px}}

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AllocationDonut, ErrorBox, Field, Loading, StatusBadge } from "../components/common";
 import SetupChecklistModal from "../components/SetupChecklistModal";
+import BrandLogo from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { beneficiariesApi, executionsApi, incomeApi, opsApi, rulesApi } from "../services/api";
 import { formatDateTime, formatMoney, toMinor } from "../utils/format";
@@ -138,7 +139,7 @@ export default function DashboardPage() {
 
   return (
     <>
-    {showSetupChecklist ? <header className="setup-dashboard-nav"><Link className="setup-nav-brand" to="/dashboard"><img src="/paysplit-mark.png" alt=""/>Paysplit</Link><nav aria-label="Main navigation"><Link className="active" to="/dashboard">Dashboard</Link><Link to="/transactions">Transactions</Link><Link to="/wallets">My Wallet</Link><Link to="/rules">Split Rules</Link></nav><div className="setup-nav-actions"><button type="button" aria-label="Notifications"><Bell/></button><button type="button" aria-label="Search"><Search/></button><span>{initials(user?.full_name || "Paul")}</span></div></header> : null}
+    {showSetupChecklist ? <header className="setup-dashboard-nav"><Link className="setup-nav-brand" to="/dashboard"><BrandLogo size="reference" tone="dark"/></Link><nav aria-label="Main navigation"><Link className="active" to="/dashboard">Dashboard</Link><Link to="/transactions">Transactions</Link><Link to="/wallets">My Wallet</Link><Link to="/rules">Split Rules</Link></nav><div className="setup-nav-actions"><button type="button" aria-label="Notifications"><Bell/></button><button type="button" aria-label="Search"><Search/></button><span>{initials(user?.full_name || "Paul")}</span></div></header> : null}
     {showSetupChecklist && import.meta.env.DEV ? <SetupChecklistBackground firstName={firstName}/> : <div className="ps-dashboard">
       <section className="ps-dashboard-hero">
         <div className="ps-dash-glow" aria-hidden="true" />
