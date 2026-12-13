@@ -67,7 +67,7 @@ def _beneficiary(client, headers, name="Mother") -> dict:
         json={
             "display_name": name,
             "beneficiary_type": "person",
-            "provider": "paystack",
+            "provider": "hepaid",
             "payout_details": {"bank_code": "058", "account_number": "0123456789"},
         },
     )

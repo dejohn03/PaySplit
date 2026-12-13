@@ -21,6 +21,7 @@ from app.api.errors import ApiError
 from app.config import get_settings
 from app.integrations.payments.port import PaymentProvider, PaymentTransferResult
 from app.models import (
+    Beneficiary,
     ExecutionAllocation,
     IdempotencyRecord,
     IncomeEvent,
@@ -187,6 +188,29 @@ def _settle_beneficiary_success(
         )
 
 
+def _reverse_beneficiary(
+    db: Session,
+    *,
+    allocation: ExecutionAllocation,
+    transaction: Transaction,
+    attempt: PaymentAttempt,
+    result: PaymentTransferResult,
+) -> None:
+    """Compensate a previously settled payout when HePaid reports a reversal."""
+    attempt.status = "failed"
+    attempt.provider_reference = result.provider_reference or attempt.provider_reference
+    attempt.provider_status = "reversed"
+    attempt.failure_code = "TRANSFER_REVERSED"
+    allocation.status = "failed"
+    allocation.failure_code = "TRANSFER_REVERSED"
+    transaction.status = "failed"
+    journal = _allocation_journal(db, transaction.id)
+    if journal is not None and journal.status == "posted":
+        ledger_service.reverse_journal(db, journal)
+    elif journal is not None and journal.status == "draft":
+        ledger_service.void_journal(db, journal)
+
+
 def _fail_beneficiary(
     db: Session,
     *,
@@ -196,7 +220,7 @@ def _fail_beneficiary(
     result: PaymentTransferResult,
 ) -> None:
     attempt.status = "failed"
-    attempt.provider_reference = result.provider_reference
+    attempt.provider_reference = result.provider_reference or attempt.provider_reference
     attempt.provider_status = result.status
     attempt.failure_code = result.failure_code or "PROVIDER_ERROR"
     allocation.status = "failed"
@@ -237,6 +261,10 @@ def apply_payment_result(
             db, allocation=allocation, transaction=transaction, attempt=attempt,
             result=result, user_id=execution.user_id, currency=execution.currency,
         )
+    elif result.status == "reversed":
+        _reverse_beneficiary(
+            db, allocation=allocation, transaction=transaction, attempt=attempt, result=result
+        )
     elif result.status == "failed":
         _fail_beneficiary(
             db, allocation=allocation, transaction=transaction, attempt=attempt, result=result
@@ -255,12 +283,36 @@ def apply_payment_result(
 
 
 def _destination_payload(db: Session, allocation: ExecutionAllocation) -> dict:
-    from app.models import Beneficiary
-
     beneficiary = db.get(Beneficiary, allocation.destination_id)
     if beneficiary is None or not beneficiary.protected_destination_reference:
         return {}
-    return decrypt_details(beneficiary.protected_destination_reference)
+    payload = decrypt_details(beneficiary.protected_destination_reference)
+    payload.setdefault("name", beneficiary.display_name)
+    return payload
+
+
+def _submit_provider_transfer(
+    db: Session,
+    provider: PaymentProvider,
+    *,
+    allocation: ExecutionAllocation,
+    attempt: PaymentAttempt,
+    amount_minor: int,
+    currency: str,
+) -> PaymentTransferResult:
+    """Persist the deterministic provider reference before sending the payout."""
+    destination = _destination_payload(db, allocation)
+    prepare_reference = getattr(provider, "transfer_reference", None)
+    if callable(prepare_reference):
+        attempt.provider_reference = prepare_reference(attempt.idempotency_key or "")
+        db.commit()
+
+    return provider.create_transfer(
+        idempotency_key=attempt.idempotency_key or "",
+        amount_minor=amount_minor,
+        currency=currency,
+        destination=destination,
+    )
 
 
 def execute_split(
@@ -459,11 +511,10 @@ def execute_split(
     assert provider is not None or not pending_provider_calls
     for allocation, transaction, attempt in pending_provider_calls:
         try:
-            result = provider.create_transfer(  # type: ignore[union-attr]
-                idempotency_key=provider_idempotency_key(execution.id, allocation.id),
+            result = _submit_provider_transfer(
+                db, provider, allocation=allocation, attempt=attempt,
                 amount_minor=allocation.planned_amount_minor,
                 currency=execution.currency,
-                destination=_destination_payload(db, allocation),
             )
         except Exception:
             logger.exception("provider_transfer_failed allocation=%s", allocation.id)
@@ -473,9 +524,14 @@ def execute_split(
                 db, allocation=allocation, transaction=transaction, attempt=attempt,
                 result=result, user_id=user.id, currency=execution.currency,
             )
-        elif result.status == "pending":
-            attempt.provider_status = "pending"
-            attempt.provider_reference = result.provider_reference
+        elif result.status == "reversed":
+            _reverse_beneficiary(
+                db, allocation=allocation, transaction=transaction, attempt=attempt, result=result
+            )
+        elif result.status in {"pending", "not_found"}:
+            attempt.provider_status = result.status
+            attempt.failure_code = result.failure_code
+            attempt.provider_reference = result.provider_reference or attempt.provider_reference
         else:
             _fail_beneficiary(
                 db, allocation=allocation, transaction=transaction, attempt=attempt, result=result
@@ -527,33 +583,46 @@ def retry_failed_allocations(
             .limit(1)
         )
         result: PaymentTransferResult | None = None
+        retry_same_attempt = False
         if last_attempt is not None and last_attempt.provider_reference:
             checked = provider.get_transaction_status(last_attempt.provider_reference)  # type: ignore[union-attr]
             if checked.status == "success":
                 result = checked  # already paid at provider: settle, do not resubmit
             elif checked.status == "pending":
                 continue  # still in flight at provider; leave for reconciliation
-        attempt_number = (last_attempt.attempt_number + 1) if last_attempt else 1
-        attempt = PaymentAttempt(
-            execution_allocation_id=allocation.id,
-            provider=getattr(provider, "name", "unknown"),
-            idempotency_key=(
-                f"{provider_idempotency_key(execution.id, allocation.id)}:attempt:{attempt_number}"
-            ),
-            amount_minor=allocation.planned_amount_minor,
-            currency=execution.currency,
-            status="pending",
-            attempt_number=attempt_number,
-        )
-        db.add(attempt)
-        db.flush()
+            elif checked.status == "reversed":
+                result = checked  # reversal is terminal; do not submit another payout
+            elif checked.status == "not_found":
+                # Safe replay: reuse this attempt's exact reference/idempotency key.
+                attempt = last_attempt
+                attempt.status = "pending"
+                attempt.failure_code = None
+                allocation.status = "pending"
+                allocation.failure_code = None
+                if transaction is not None:
+                    transaction.status = "pending"
+                retry_same_attempt = True
+        if not retry_same_attempt:
+            attempt_number = (last_attempt.attempt_number + 1) if last_attempt else 1
+            attempt = PaymentAttempt(
+                execution_allocation_id=allocation.id,
+                provider=getattr(provider, "name", "unknown"),
+                idempotency_key=(
+                    f"{provider_idempotency_key(execution.id, allocation.id)}:attempt:{attempt_number}"
+                ),
+                amount_minor=allocation.planned_amount_minor,
+                currency=execution.currency,
+                status="pending",
+                attempt_number=attempt_number,
+            )
+            db.add(attempt)
+            db.flush()
         if result is None:
             try:
-                result = provider.create_transfer(  # type: ignore[union-attr]
-                    idempotency_key=provider_idempotency_key(execution.id, allocation.id),
+                result = _submit_provider_transfer(
+                    db, provider, allocation=allocation, attempt=attempt,
                     amount_minor=allocation.planned_amount_minor,
                     currency=execution.currency,
-                    destination=_destination_payload(db, allocation),
                 )
             except Exception:
                 logger.exception("provider_retry_failed allocation=%s", allocation.id)
@@ -565,9 +634,14 @@ def retry_failed_allocations(
                 db, allocation=allocation, transaction=transaction, attempt=attempt,
                 result=result, user_id=user.id, currency=execution.currency,
             )
-        elif result.status == "pending":
-            attempt.provider_status = "pending"
-            attempt.provider_reference = result.provider_reference
+        elif result.status == "reversed":
+            _reverse_beneficiary(
+                db, allocation=allocation, transaction=transaction, attempt=attempt, result=result
+            )
+        elif result.status in {"pending", "not_found"}:
+            attempt.provider_status = result.status
+            attempt.failure_code = result.failure_code
+            attempt.provider_reference = result.provider_reference or attempt.provider_reference
         else:
             _fail_beneficiary(
                 db, allocation=allocation, transaction=transaction, attempt=attempt, result=result

@@ -144,8 +144,9 @@ export function RegisterPage() {
     <AuthShell title="Create your account">
       {done ? (
         <p className="text-sm text-neutral-700">
-          Account created. Check your email to verify your address, then{" "}
-          <Link className="text-accent hover:underline" to="/login">sign in</Link>.
+          Account created. Verify your email, then{" "}
+          <Link className="text-accent hover:underline" to="/login">sign in</Link>{" "}
+          and request a HePaid salary account from your Dashboard if you want one. We’ll ask for your BVN or NIN and explicit consent first.
         </p>
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
@@ -190,7 +191,7 @@ export function VerifyEmailPage() {
       <ErrorBox error={error} />
       {state === "done" ? (
         <p className="text-sm text-green-700">
-          Email verified. <Link className="underline" to="/login">Sign in</Link> to continue.
+          Email verified. <Link className="underline" to="/login">Sign in</Link>, then visit your Dashboard to request a HePaid salary account if you want one. Your BVN or NIN and explicit consent are required before provisioning.
         </p>
       ) : (
         <button className="btn-primary w-full" onClick={onVerify} disabled={!token}>

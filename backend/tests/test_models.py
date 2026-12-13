@@ -52,6 +52,7 @@ def test_all_tables_created(db: Session):
         "kyc_verifications",
         "income_sources",
         "income_events",
+        "hepaid_virtual_accounts",
         "wallets",
         "beneficiaries",
         "split_rules",
@@ -147,7 +148,7 @@ def test_system_account_partial_uniqueness(db: Session):
 
 def test_webhook_event_dedup_key(db: Session):
     event = WebhookEvent(
-        provider="paystack",
+        provider="hepaid",
         provider_event_id="evt_1",
         payload_reference="0" * 64,
         signature_verified=True,
@@ -155,7 +156,7 @@ def test_webhook_event_dedup_key(db: Session):
     db.add(event)
     db.commit()
 
-    db.add(WebhookEvent(provider="paystack", provider_event_id="evt_1"))
+    db.add(WebhookEvent(provider="hepaid", provider_event_id="evt_1"))
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()

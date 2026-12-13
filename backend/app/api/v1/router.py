@@ -10,6 +10,7 @@ from app.api.v1 import (
     internal,
     kyc,
     operations,
+    payments,
     split_rules,
     users,
     wallets,
@@ -26,5 +27,6 @@ router.include_router(split_rules.router)
 router.include_router(executions.router)
 router.include_router(internal.router)
 router.include_router(operations.router)
+router.include_router(payments.router)
 router.include_router(kyc.router)
 router.include_router(webhooks.router)

@@ -3,7 +3,9 @@
 import hashlib
 import hmac
 import re
+import time
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,14 +14,19 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.api.v1.auth as auth_routes
+import app.api.v1.payments as payments_routes
 import app.models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, get_db
+from app.integrations.payments.hepaid import HePaidPaymentProvider
 from app.integrations.payments.port import PaymentTransferResult
 from app.main import app
 from app.models import (
     ExecutionAllocation,
+    IncomeEvent,
+    IncomeSource,
     KycVerification,
+    HePaidVirtualAccount,
     Notification,
     PaymentAttempt,
     SplitExecution,
@@ -276,37 +283,139 @@ def _beneficiary_pending(env):
     return client, factory, user, provider
 
 
-def _sign(secret: str, raw: bytes) -> str:
-    return hmac.new(secret.encode(), raw, hashlib.sha512).hexdigest()
+def _sign_hepaid(secret: str, raw: bytes, timestamp: int) -> str:
+    return hmac.new(secret.encode(), f"{timestamp}.".encode() + raw, hashlib.sha256).hexdigest()
 
 
-def test_payment_webhook_settles_and_dedupes(env, monkeypatch):
+def _hepaid_headers(secret: str, raw: bytes) -> dict[str, str]:
+    timestamp = int(time.time())
+    return {"HePaid-Signature": f"t={timestamp},v1={_sign_hepaid(secret, raw, timestamp)}"}
+
+
+def test_hepaid_transfer_webhook_settles_and_dedupes(env, monkeypatch):
     import json as _json
 
-    monkeypatch.setattr(get_settings(), "paystack_secret_key", "whsec_test")
+    monkeypatch.setattr(get_settings(), "hepaid_webhook_secret", "whsec_test")
     client, factory, user, provider = _beneficiary_pending(env)
-
     payload = {
-        "event": "transfer.success",
-        "data": {"id": 999, "reference": "ref-1", "status": "success"},
+        "id": "evt-transfer-1",
+        "type": "transfer.succeeded",
+        "data": {"reference": "ref-1", "status": "Succeeded"},
     }
     raw = _json.dumps(payload).encode()
-    headers = {"x-paystack-signature": _sign("whsec_test", raw)}
-
-    bad = client.post("/api/v1/webhooks/payments/paystack", content=raw, headers={"x-paystack-signature": "deadbeef"})
+    headers = _hepaid_headers("whsec_test", raw)
+    bad = client.post("/api/v1/webhooks/payments/hepaid", content=raw,
+                      headers={"HePaid-Signature": "t=1,v1=bad"})
     assert bad.status_code == 403
-
-    ok = client.post("/api/v1/webhooks/payments/paystack", content=raw, headers=headers)
+    ok = client.post("/api/v1/webhooks/payments/hepaid", content=raw, headers=headers)
     assert ok.status_code == 200 and ok.json()["duplicate"] is False
-
-    again = client.post("/api/v1/webhooks/payments/paystack", content=raw, headers=headers)
+    again = client.post("/api/v1/webhooks/payments/hepaid", content=raw, headers=headers)
     assert again.json()["duplicate"] is True
-
     with Session(factory.kw["bind"]) as db:
         allocation = db.scalar(select(ExecutionAllocation))
         assert allocation.status == "success"
         execution = db.get(SplitExecution, allocation.execution_id)
         assert execution.status == "success"
+
+
+def test_hepaid_virtual_account_provisioning_requires_consent_and_does_not_store_identity(env, monkeypatch):
+    client, factory, _ = env
+    monkeypatch.setattr(get_settings(), "hepaid_secret_key", "hp_test_sk_placeholder")
+    provider = HePaidPaymentProvider("hp_test_sk_placeholder")
+    monkeypatch.setattr(provider, "create_virtual_account", lambda **kwargs: {
+        "id": "hepaid-va-1",
+        "reference": kwargs["reference"],
+        "status": "Active",
+        "currency": "NGN",
+        "accountName": "Ada Lovelace",
+        "accounts": [{
+            "bankCode": "035",
+            "bankName": "Wema Bank",
+            "accountNumber": "0123456789",
+            "accountName": "Ada Lovelace",
+        }],
+    })
+    monkeypatch.setattr(payments_routes, "get_payment_provider", lambda: provider)
+    user, headers = _headers(factory, email="dva@example.com")
+    with Session(factory.kw["bind"]) as db:
+        db_user = db.get(User, user.id)
+        db_user.full_name = "Ada Lovelace"
+        db.commit()
+
+    response = client.post(
+        "/api/v1/income-sources/hepaid/virtual-account",
+        headers=headers,
+        json={"identity_type": "bvn", "identity_number": "12345678901", "consent_accepted": True},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "active"
+    assert response.json()["accounts"][0]["account_number"] == "0123456789"
+    with Session(factory.kw["bind"]) as db:
+        account = db.scalar(select(HePaidVirtualAccount).where(
+            HePaidVirtualAccount.user_id == user.id
+        ))
+        assert account.provider_account_id == "hepaid-va-1"
+        assert account.identity_type == "BVN"
+        assert "12345678901" not in str(account.accounts)
+    fetched = client.get(
+        "/api/v1/income-sources/hepaid/virtual-account", headers=headers
+    )
+    assert fetched.status_code == 200 and fetched.json()["accounts"][0]["account_number"] == "0123456789"
+
+
+def test_hepaid_virtual_account_credit_books_income_once(env, monkeypatch):
+    import json as _json
+
+    client, factory, _ = env
+    monkeypatch.setattr(get_settings(), "hepaid_webhook_secret", "whsec_test")
+    user = _user(factory, email="salary@example.com")
+    with Session(factory.kw["bind"]) as db:
+        source = IncomeSource(user_id=user.id, provider="hepaid", display_name="Salary account")
+        db.add(source)
+        db.flush()
+        account = HePaidVirtualAccount(
+            user_id=user.id,
+            income_source_id=source.id,
+            provider_reference="psva_user_salary",
+            provider_account_id="hepaid-va-2",
+            account_name="Salary User",
+            accounts=[{"bank_code": "035", "bank_name": "Wema Bank", "account_number": "0123456789", "account_name": "Salary User"}],
+            currency="NGN",
+            status="active",
+            identity_type="NIN",
+            consent_at=datetime.now(timezone.utc),
+        )
+        db.add(account)
+        db.commit()
+
+    payload = {
+        "id": "evt-credit-1",
+        "type": "virtual_account.credited",
+        "createdAt": "2026-12-11T10:30:00+00:00",
+        "mode": "Test",
+        "data": {
+            "transaction": {
+                "id": "transaction-1", "reference": "salary-ref-1", "status": "Succeeded",
+                "amount": 12500000, "amountPaid": 12500000, "currency": "NGN",
+            },
+            "virtualAccount": {"reference": "psva_user_salary", "status": "Active"},
+        },
+    }
+    raw = _json.dumps(payload).encode()
+    headers = _hepaid_headers("whsec_test", raw)
+    response = client.post("/api/v1/webhooks/payments/hepaid", content=raw, headers=headers)
+    assert response.status_code == 200
+    assert response.json() == {"received": True, "duplicate": False}
+    repeated = client.post("/api/v1/webhooks/payments/hepaid", content=raw, headers=headers)
+    assert repeated.json()["duplicate"] is True
+    with Session(factory.kw["bind"]) as db:
+        events = db.scalars(select(IncomeEvent).where(
+            IncomeEvent.external_reference == "salary-ref-1"
+        )).all()
+        assert len(events) == 1
+        assert events[0].amount_minor == 12500000
+        assert events[0].currency == "NGN"
+        assert events[0].is_simulated is False
 
 
 def test_reconciliation_applies_provider_success(env):
