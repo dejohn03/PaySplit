@@ -428,4 +428,4 @@ body:has(.setup-complete-viewport){overflow:hidden}
 .setup-nav-brand .brand-logo{width:72px}
 .tx-reference-brand .brand-logo,.dest-reference-brand .brand-logo{width:42px}
 .login-modal-brand .brand-logo{width:100px}
-@media(max-width:700px){.mp-split-brand .brand-logo{width:140px}.login-modal-brand .brand-logo{width:100px}}
+@media(max-width:700px){.mp-split-brand .brand-logo{width:110px}.login-modal-brand .brand-logo{width:100px}}
