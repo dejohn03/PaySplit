@@ -1,7 +1,7 @@
 """Payment provider port (docs/System-Architecture.md §5, Scope Appendix B).
 
 The split engine, ledger and execution service depend only on this port.
-Concrete adapters (e.g. Paystack) are wired in app/integrations/payments/
+Concrete adapters (e.g. HePaid) are wired in app/integrations/payments/
 factory.py once sandbox credentials exist; tests use fakes in the test suite.
 """
 
@@ -11,7 +11,7 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class PaymentTransferResult:
-    status: str  # "success" | "failed" | "pending"
+    status: str  # "success" | "failed" | "pending" | "reversed" | "not_found"
     provider_reference: str | None = None
     failure_code: str | None = None
 

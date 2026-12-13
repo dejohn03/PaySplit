@@ -181,7 +181,7 @@ def test_beneficiary_execution_requires_kyc_else_provider(env):
         json={
             "display_name": "Mother",
             "beneficiary_type": "person",
-            "provider": "paystack",
+            "provider": "hepaid",
             "payout_details": {"account_number": "0123456789"},
         },
     ).json()
@@ -302,9 +302,10 @@ def test_beneficiary_settlement_and_retry_with_fake_provider(env):
         )
         assert retried.status == "success"
 
-    # Same deterministic provider key across attempts; destination decrypted for provider only.
+    # Internal attempt keys remain unique; the HePaid adapter maps each persisted attempt to an idempotent provider request to one
+    # stable provider reference. Destination decrypted for provider only.
     keys = [c["key"] for c in provider.calls]
-    assert len(keys) == 2 and keys[0] == keys[1]
+    assert len(keys) == 2 and keys[0] != keys[1]
     assert provider.calls[0]["destination"]["account_number"] == "0123456789"
 
     with Session(factory.kw["bind"]) as db:

@@ -151,7 +151,7 @@ export function BeneficiariesPage() {
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [form, setForm] = useState({
-    display_name: "", beneficiary_type: "person", provider: "paystack", bank_code: "", account_number: "",
+    display_name: "", beneficiary_type: "person", provider: "hepaid", bank_code: "", account_number: "",
   });
 
   const load = useCallback(async () => {
@@ -179,7 +179,7 @@ export function BeneficiariesPage() {
         provider: form.provider,
         payout_details: { bank_code: form.bank_code, account_number: form.account_number },
       });
-      setForm({ display_name: "", beneficiary_type: "person", provider: "paystack", bank_code: "", account_number: "" });
+      setForm({ display_name: "", beneficiary_type: "person", provider: "hepaid", bank_code: "", account_number: "" });
       await load();
     } catch (err) {
       setError(err);

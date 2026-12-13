@@ -36,9 +36,10 @@ class Settings(BaseSettings):
     webhook_secret: str = ""
     enable_scheduler: bool = False
 
-    # Provider sandboxes (blank = integration disabled). See docs/Tool-Choices.md.
-    paystack_secret_key: str = ""
-    paystack_public_key: str = ""
+    # HePaid test API (blank = payment integration disabled). Production is not live yet.
+    hepaid_secret_key: str = ""
+    hepaid_webhook_secret: str = ""
+    hepaid_base_url: str = "https://hepaid-be-dev-14573850302.europe-west1.run.app/v1"
     # Dojah EasyOnboard hosted KYC widget (public values are safe in frontend).
     dojah_api_key: str = ""  # Legacy alias; prefer dojah_public_key.
     dojah_public_key: str = ""

@@ -73,6 +73,7 @@ def record_income_event(
     is_simulated: bool = False,
     external_reference: str | None = None,
     received_at: datetime | None = None,
+    commit: bool = True,
 ) -> IncomeEvent:
     if amount_minor <= 0:
         raise ApiError(400, "VALIDATION_ERROR", "amount_minor must be > 0.")
@@ -98,6 +99,7 @@ def record_income_event(
         db, "income.recorded", user_id=user.id, entity_type="income_event",
         entity_id=event.id, metadata={"simulated": is_simulated, "pay_cycle_key": cycle},
     )
-    db.commit()
-    db.refresh(event)
+    if commit:
+        db.commit()
+        db.refresh(event)
     return event

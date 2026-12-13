@@ -21,7 +21,7 @@ import { AllocationDonut, ErrorBox, Field, Loading, StatusBadge } from "../compo
 import SetupChecklistModal from "../components/SetupChecklistModal";
 import BrandLogo from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
-import { beneficiariesApi, executionsApi, incomeApi, opsApi, rulesApi } from "../services/api";
+import { beneficiariesApi, executionsApi, incomeApi, opsApi, paymentsApi, rulesApi } from "../services/api";
 import { formatDateTime, formatMoney, toMinor } from "../utils/format";
 
 const COLORS = ["#33a9f4", "#111315", "#e0e5e9", "#91d6ff", "#81909a", "#168de0"];
@@ -52,6 +52,13 @@ export default function DashboardPage() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [hideBalance, setHideBalance] = useState(false);
   const [incomeMajor, setIncomeMajor] = useState("");
+  const [hepaidAccount, setHePaidAccount] = useState(null);
+  const [hepaidIdentityType, setHePaidIdentityType] = useState("bvn");
+  const [hepaidIdentityNumber, setHePaidIdentityNumber] = useState("");
+  const [hepaidConsent, setHePaidConsent] = useState(false);
+  const [hepaidBusy, setHePaidBusy] = useState(false);
+  const [hepaidError, setHePaidError] = useState(null);
+  const [accountCopied, setAccountCopied] = useState(false);
   const [preview, setPreview] = useState(null);
   const [runMessage, setRunMessage] = useState(null);
   const [showSetupChecklist, setShowSetupChecklist] = useState(() => new URLSearchParams(window.location.search).get("setup-checklist") === "1");
@@ -103,6 +110,52 @@ export default function DashboardPage() {
     });
     return () => chartInstance.current?.destroy();
   }, [breakdown, available, salaryAmount, summary]);
+
+  useEffect(() => {
+    let active = true;
+    incomeApi.hepaidAccount().then((account) => {
+      if (active) setHePaidAccount(account);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  async function onRequestHePaidAccount(event) {
+    event.preventDefault();
+    setHePaidBusy(true);
+    setHePaidError(null);
+    try {
+      const account = await incomeApi.createHePaidAccount({
+        identity_type: hepaidIdentityType,
+        identity_number: hepaidIdentityNumber,
+        consent_accepted: hepaidConsent,
+      });
+      setHePaidAccount(account);
+      setHePaidIdentityNumber("");
+    } catch (err) {
+      setHePaidError(err?.message || "Could not request a dedicated account.");
+    } finally {
+      setHePaidBusy(false);
+    }
+  }
+
+  async function onRefreshHePaidAccount() {
+    setHePaidError(null);
+    try {
+      setHePaidAccount(await incomeApi.hepaidAccount());
+    } catch (err) {
+      setHePaidError(err?.message || "Could not refresh account status.");
+    }
+  }
+
+  async function onCopyHePaidAccount(accountNumber) {
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+      setAccountCopied(true);
+      window.setTimeout(() => setAccountCopied(false), 1800);
+    } catch {
+      setHePaidError("Could not copy the account number. Please select and copy it manually.");
+    }
+  }
 
   async function onSimulateAndPreview(event) {
     event.preventDefault(); setError(null); setRunMessage(null);
@@ -173,6 +226,23 @@ export default function DashboardPage() {
       </div>
 
       <Link to="/verify-identity" className="ps-onboarding"><span className="ps-onboarding-icon"><BadgeCheck /></span><span className="ps-onboarding-copy"><b>Complete Onboarding</b><small>Verify your account to unlock splitting and get a dedicated account number.</small></span><ChevronRight /></Link>
+
+      <section className="ps-section-card" style={{ marginTop: 18 }}>
+        <div className="ps-card-heading"><div><h2>HePaid salary account</h2><p>Request dedicated NGN account number(s) for incoming salary deposits.</p></div><span className="ps-card-kicker">{hepaidAccount?.status || "NOT SET UP"}</span></div>
+        {hepaidAccount?.accounts?.length ? <div className="ps-wallet-grid" style={{ marginTop: 16 }}>
+          {hepaidAccount.accounts.map((account) => <article className="ps-wallet-tile" key={`${account.bank_code}-${account.account_number}`}>
+            <span className="ps-wallet-copy"><b>{account.bank_name || "Nigerian bank"}</b><small>{account.account_name || hepaidAccount.account_name || user?.full_name} · NGN</small></span>
+            <strong style={{ fontSize: 20, letterSpacing: 2 }}>{account.account_number}</strong>
+            <button type="button" className="ps-outline-action" onClick={() => onCopyHePaidAccount(account.account_number)}>{accountCopied ? "Copied" : "Copy account number"}</button>
+          </article>)}
+        </div> : hepaidAccount?.status === "provisioning" ? <div style={{ marginTop: 16 }}><p role="status">HePaid is still provisioning your account. Check again shortly.</p><button type="button" className="ps-outline-action" onClick={onRefreshHePaidAccount}>Refresh status</button></div> : <form onSubmit={onRequestHePaidAccount} style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: 14, marginTop: 18 }}>
+          <Field label="Identity type"><select className="input" value={hepaidIdentityType} onChange={(event) => setHePaidIdentityType(event.target.value)}><option value="bvn">BVN</option><option value="nin">NIN</option></select></Field>
+          <Field label={`${hepaidIdentityType.toUpperCase()} (11 digits)`}><input className="input" type="password" inputMode="numeric" autoComplete="off" maxLength={11} pattern="\d{11}" required value={hepaidIdentityNumber} onChange={(event) => setHePaidIdentityNumber(event.target.value.replace(/\D/g, "").slice(0, 11))} /></Field>
+          <label style={{ display: "flex", alignItems: "center", gap: 9, maxWidth: 520 }}><input type="checkbox" checked={hepaidConsent} onChange={(event) => setHePaidConsent(event.target.checked)} required /><span>I consent to HePaid and its account provider using my {hepaidIdentityType.toUpperCase()} to provision this account. The number is sent for provisioning and is not stored by PaySplit.</span></label>
+          <button className="ps-main-action" disabled={hepaidBusy || !hepaidConsent || hepaidIdentityNumber.length !== 11}>{hepaidBusy ? "Requesting…" : "Request account"}</button>
+          {hepaidError ? <p role="alert" style={{ width: "100%", color: "#b42318" }}>{hepaidError}</p> : null}
+        </form>}
+      </section>
 
       <div className="ps-dash-lower-grid">
         <section className="ps-section-card ps-wallets-section"><div className="ps-card-heading"><div><h2>My Wallets</h2><p>Money set aside for what matters</p></div><Link to="/wallets">See all <ChevronRight /></Link></div>

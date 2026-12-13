@@ -5,7 +5,7 @@ Alembic autogenerate and metadata.create_all in tests).
 """
 
 from app.models.destinations import Beneficiary, Wallet
-from app.models.income import IncomeEvent, IncomeSource
+from app.models.income import HePaidVirtualAccount, IncomeEvent, IncomeSource
 from app.models.ledger import Account, LedgerEntry, LedgerJournal
 from app.models.ops import AuditLog, IdempotencyRecord, Notification, WebhookEvent
 from app.models.payments import PaymentAttempt, Transaction
@@ -22,6 +22,7 @@ __all__ = [
     "IdempotencyRecord",
     "IncomeEvent",
     "IncomeSource",
+    "HePaidVirtualAccount",
     "KycVerification",
     "LedgerEntry",
     "LedgerJournal",

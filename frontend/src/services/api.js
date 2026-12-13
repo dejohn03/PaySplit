@@ -111,6 +111,13 @@ export const incomeApi = {
   sources: () => request("/api/v1/income-sources?limit=100"),
   createSource: (data) => request("/api/v1/income-sources", { method: "POST", body: data }),
   simulate: (data) => request("/api/v1/income-events/simulate", { method: "POST", body: data }),
+  hepaidAccount: () => request("/api/v1/income-sources/hepaid/virtual-account"),
+  createHePaidAccount: (data) => request("/api/v1/income-sources/hepaid/virtual-account", { method: "POST", body: data }),
+};
+
+export const paymentsApi = {
+  banks: () => request("/api/v1/payments/hepaid/banks"),
+  resolveHePaidAccount: (data) => request("/api/v1/payments/hepaid/resolve-account", { method: "POST", body: data }),
 };
 
 export const rulesApi = {
