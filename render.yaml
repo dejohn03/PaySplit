@@ -1,0 +1,34 @@
+# PaySplit FastAPI backend on Render.
+# This Blueprint intentionally uses the existing Supabase database; it does not
+# provision or migrate a database. Set DATABASE_URL to the existing project's
+# Supabase Session Pooler URI in the Render Dashboard before the service starts.
+
+services:
+  - type: web
+    name: paysplit-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: PAYOUT_ENCRYPTION_KEY
+        sync: false
+      - key: SCHEDULER_TICK_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://paysplit-dee-9cbf.vercel.app,https://paysplit-git-main-dee-9cbf.vercel.app
+      - key: FRONTEND_BASE_URL
+        value: https://paysplit-dee-9cbf.vercel.app
+      - key: ENABLE_SCHEDULER
+        value: "false"
