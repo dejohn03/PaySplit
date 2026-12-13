@@ -3,13 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Loading } from "./components/common";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AppLayout from "./layouts/AppLayout";
-import {
-  ForgotPasswordPage,
-  LoginPage,
-  RegisterPage,
-  ResetPasswordPage,
-  VerifyEmailPage,
-} from "./pages/AuthPages";
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/AuthPages";
 import DashboardPage from "./pages/DashboardPage";
 import LandingPage from "./pages/LandingPage";
 import HelpPage from "./pages/HelpPage";
@@ -19,18 +13,12 @@ import RulesPage from "./pages/RulesPage";
 import SettingsPage from "./pages/SettingsPage";
 import TransactionsPage from "./pages/TransactionsPage";
 import ReferencePreviewRoute from "./pages/ReferencePreviews";
+import { AboutPage, BlogPage, ContactPage } from "./pages/MarketingPages";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <Loading message="Restoring your session…" />;
   if (!user) return <Navigate to="/login" replace />;
-  return children;
-}
-
-function PublicOnlyRoute({ children }) {
-  const { user, loading } = useAuth();
-  if (loading) return <Loading message="Restoring your session…" />;
-  if (user) return <Navigate to="/dashboard" replace />;
   return children;
 }
 
@@ -41,8 +29,11 @@ export default function App() {
         <Routes>
           <Route path="/reference/:screen?/:sub?" element={<ReferencePreviewRoute />} />
           <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
-          <Route path="/register" element={<PublicOnlyRoute><RegisterPage /></PublicOnlyRoute>} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/blog" element={<BlogPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/login" element={<LandingPage />} />
+          <Route path="/register" element={<LandingPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />

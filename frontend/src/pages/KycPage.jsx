@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { Bell, Search, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, UserRound } from "lucide-react";
 import { ErrorBox } from "../components/common";
+import BrandLogo from "../components/BrandLogo";
 import { opsApi } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
@@ -51,7 +52,7 @@ export default function KycPage() {
   return (
     <div className={`kyc-page${previewKycStep === "otp" ? " kyc-otp-preview" : ""}`}>
       <header className="kyc-nav">
-        <Link className="kyc-brand" to="/dashboard"><img className="kyc-brand-mark" src="/paysplit-mark.png" alt=""/><b>Paysplit</b></Link>
+        <Link className="kyc-brand" to="/dashboard"><BrandLogo size="tiny" tone="dark"/></Link>
         <nav aria-label="Main navigation"><Link className="selected" to="/dashboard">Dashboard</Link><Link to="/transactions">Transactions</Link><Link to="/wallets">My Wallet</Link><Link to="/rules">Split Rules</Link></nav>
         <div className="kyc-nav-tools"><button aria-label="Notifications"><Bell size={15}/></button><button aria-label="Search"><Search size={15}/></button><button className="kyc-user-chip"><span>{initials}</span>{user?.full_name?.split(" ")[0] || "Paul"}</button></div>
       </header>

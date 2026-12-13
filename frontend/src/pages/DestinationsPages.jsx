@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Bell, ChevronLeft, ChevronRight, Plus, Search, ShieldCheck, Wallet } from "lucide-react";
 
 import { EmptyState, ErrorBox, Field, Loading, PageHeader, StatusBadge } from "../components/common";
+import BrandLogo from "../components/BrandLogo";
 import { beneficiariesApi, walletsApi } from "../services/api";
 
 const PREVIEW_WALLETS = [
@@ -50,7 +51,7 @@ function DestinationsReferencePreview({ initialTab = "Wallets" }) {
   const isWallets = initialTab === "Wallets";
   return <div className="dest-reference-screen">
     <div className="dest-reference-caption">Destinations</div>
-    <header className="dest-reference-nav"><Link className="dest-reference-brand" to="/dashboard?setup-dashboard=1"><img src="/paysplit-mark.png" alt=""/><b>Paysplit</b></Link><nav aria-label="Main navigation"><Link to="/dashboard?setup-dashboard=1">Dashboard</Link><Link to="/transactions?transactionsPreview=1">Transactions</Link><Link className="active" to="/wallets?destinationsPreview=1">Destination</Link><Link to="/rules">Split Rules</Link></nav><div className="dest-reference-tools"><button aria-label="Search" onClick={()=>document.querySelector(".dest-activity-search input")?.focus()}><Search/></button><button aria-label="Notifications"><Bell/></button><button className="dest-reference-user" aria-label="Paul Clarke profile"><img src="/profile-avatar-reference.png" alt=""/><span>Paul</span></button></div></header>
+    <header className="dest-reference-nav"><Link className="dest-reference-brand" to="/dashboard?setup-dashboard=1"><BrandLogo size="compact" tone="dark"/></Link><nav aria-label="Main navigation"><Link to="/dashboard?setup-dashboard=1">Dashboard</Link><Link to="/transactions?transactionsPreview=1">Transactions</Link><Link className="active" to="/wallets?destinationsPreview=1">Destination</Link><Link to="/rules">Split Rules</Link></nav><div className="dest-reference-tools"><button aria-label="Search" onClick={()=>document.querySelector(".dest-activity-search input")?.focus()}><Search/></button><button aria-label="Notifications"><Bell/></button><button className="dest-reference-user" aria-label="Paul Clarke profile"><img src="/profile-avatar-reference.png" alt=""/><span>Paul</span></button></div></header>
     <main className="dest-reference-main">
       <div className="dest-reference-page-heading"><div><h1>Destinations</h1><div><Link to="/dashboard?setup-dashboard=1">Dashboard</Link><span>›</span><b>Destinations</b></div></div></div>
       <nav className="dest-tabs" aria-label="Destination type"><div className="dest-tab-links"><Link className={isWallets?"active":""} to="/wallets?destinationsPreview=1">Wallets</Link><Link className={!isWallets?"active":""} to="/beneficiaries?destinationsPreview=1">Beneficiary</Link></div><button className="dest-create-button" type="button" onClick={()=>setCreateOpen(true)}><Plus/>Create Wallet</button></nav>

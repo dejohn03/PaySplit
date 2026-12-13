@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Bell, ChevronLeft, ChevronRight, Search, Wallet } from "lucide-react";
 
 import { EmptyState, ErrorBox, Field, Loading, PageHeader, StatusBadge } from "../components/common";
+import BrandLogo from "../components/BrandLogo";
 import { opsApi } from "../services/api";
 import { formatDateTime, formatMoney } from "../utils/format";
 
@@ -45,7 +46,7 @@ function TransactionsReferencePreview() {
   }
   return <div className="tx-reference-screen">
     <div className="tx-reference-caption">Transactions</div>
-    <header className="tx-reference-nav"><Link className="tx-reference-brand" to="/dashboard?setup-dashboard=1"><img src="/paysplit-mark.png" alt=""/><b>Paysplit</b></Link><nav aria-label="Main navigation"><Link to="/dashboard?setup-dashboard=1">Dashboard</Link><Link className="active" to="/transactions?transactionsPreview=1">Transactions</Link><Link to="/beneficiaries">Destination</Link><Link to="/rules">Split Rules</Link></nav><div className="tx-reference-tools"><button aria-label="Search" onClick={() => document.querySelector(".tx-table-search input")?.focus()}><Search/></button><button aria-label="Notifications"><Bell/></button><button className="tx-reference-user" aria-label="Paul Clarke profile"><img src="/profile-avatar-reference.png" alt=""/><span>Paul</span></button></div></header>
+    <header className="tx-reference-nav"><Link className="tx-reference-brand" to="/dashboard?setup-dashboard=1"><BrandLogo size="compact" tone="dark"/></Link><nav aria-label="Main navigation"><Link to="/dashboard?setup-dashboard=1">Dashboard</Link><Link className="active" to="/transactions?transactionsPreview=1">Transactions</Link><Link to="/beneficiaries">Destination</Link><Link to="/rules">Split Rules</Link></nav><div className="tx-reference-tools"><button aria-label="Search" onClick={() => document.querySelector(".tx-table-search input")?.focus()}><Search/></button><button aria-label="Notifications"><Bell/></button><button className="tx-reference-user" aria-label="Paul Clarke profile"><img src="/profile-avatar-reference.png" alt=""/><span>Paul</span></button></div></header>
     <main className="tx-reference-main">
       <div className="tx-reference-page-heading"><div><h1>Transactions</h1><div><Link to="/dashboard?setup-dashboard=1">Dashboard</Link><span>›</span><b>Transactions</b></div></div><button className="tx-export-button" type="button" onClick={exportRows}><ArrowDownToLine/>Export Statement CSV</button></div>
       <section className="tx-history-card">

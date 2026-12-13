@@ -16,6 +16,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { StatusBadge } from "../components/common";
+import BrandLogo from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { opsApi } from "../services/api";
 
@@ -42,8 +43,7 @@ function ProfilePhoto({ user, referencePreview = false }) {
 function Brand() {
   return (
     <div className="ps-brand">
-      <img className="ps-brand-mark" src="/paysplit-mark.png" alt="" />
-      <span>Paysplit</span>
+<BrandLogo size="app" tone="dark"/>
     </div>
   );
 }
@@ -136,7 +136,7 @@ export default function AppLayout() {
 
       <div className={`ps-workspace${isKycRoute ? " ps-workspace-kyc" : isSetupRoute ? " ps-workspace-setup" : isTransactionsReference ? " ps-workspace-transactions-reference" : isDestinationsReference ? " ps-workspace-destinations-reference" : ""}`}>
         {!isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference && <header className="ps-topbar">
-          <button className="ps-mobile-brand" type="button" onClick={() => setMobileOpen((v) => !v)} aria-expanded={mobileOpen} aria-label="Open navigation"><img className="ps-brand-mark" src="/paysplit-mark.png" alt="" /><b>Paysplit</b></button>
+          <button className="ps-mobile-brand" type="button" onClick={() => setMobileOpen((v) => !v)} aria-expanded={mobileOpen} aria-label="Open navigation"><BrandLogo size="app" tone="light"/></button>
           <div className="ps-breadcrumb">My account <span>/</span> <b>Personal</b></div>
           <div className="ps-topbar-actions">
             <span className="ps-current-date">{new Intl.DateTimeFormat("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span>
@@ -160,7 +160,7 @@ export default function AppLayout() {
         {showLogoutConfirm && !isKycRoute && !isSetupRoute ? <>
           <button className={`ps-logout-confirm-backdrop${isProfileReferencePreview ? " is-reference-preview" : ""}`} type="button" aria-label="Cancel sign out" onClick={() => setShowLogoutConfirm(false)} />
           <section className={`ps-logout-confirm${isProfileReferencePreview ? " is-reference-preview" : ""}`} role="dialog" aria-modal="true" aria-labelledby="logout-confirm-title">
-            <h2 id="logout-confirm-title">Sign out of Paysplit?</h2>
+            <h2 id="logout-confirm-title">Sign out of PaySplit?</h2>
             <p>If you sign out, you’ll need to sign in again to access your account.</p>
             <div className="ps-logout-confirm-actions"><button type="button" onClick={() => setShowLogoutConfirm(false)}>Cancel</button><button type="button" onClick={onLogout}>Sign out</button></div>
           </section>
