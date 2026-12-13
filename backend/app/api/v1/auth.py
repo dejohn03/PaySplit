@@ -40,7 +40,7 @@ def _set_refresh_cookie(response: Response, raw_refresh: str) -> None:
         raw_refresh,
         httponly=True,
         secure=settings.environment == "production",
-        samesite="lax",
+        samesite="none" if settings.environment == "production" else "lax",
         path="/api/v1/auth",
         max_age=settings.refresh_token_expire_days * 24 * 60 * 60,
     )
