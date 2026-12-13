@@ -20,7 +20,7 @@ This pack separates the PaySplit product and engineering specification into prac
 - The assessment scope expects real provider sandbox integrations rather than mocked integrations. Test doubles are permitted in automated tests only, never presented as a working provider integration (`docs/System-Architecture.md` §5 provider gate).
 - KYC is required before disbursement. Users may configure rules before KYC approval.
 - This repo's client is the responsive web app (Full-Stack track); the native mobile app is the separate Mobile Engineer track sharing the same API (Scope §7).
-- Before building provider integrations, verify the selected sandboxes (Dojah KYC, Paystack transfers) actually support the required test-mode flows — see `Tool-Choices.md` checklist.
+- Payments use the HePaid test integration; verify its current sandbox credentials, pay-in/transfer flows and webhook setup against the `docs/Tool-Choices.md` checklist. The Dojah KYC adapter is currently a scaffold that creates a pending reference and does not call Dojah, so KYC is not yet a working provider integration.
 - Talent Nation provides a canonical OpenAPI contract (and reference sandbox; hosting vs spec-only is still open, Scope §14) — it is the single source of truth for API compatibility (Scope §8). This pack's API document is the candidate-built backend's proposed contract and must be reconciled with the canonical contract before client integration is frozen (`docs/API-Documentation.md` precedence procedure).
 - Free tools only — no paid subscriptions required (Scope §9). The deployed backend therefore stays on a free tier kept awake for scheduler demonstration by a free external cron wake/tick ping (see `docs/System-Architecture.md` §9). Provider terms and availability must be checked at implementation time (Phase-0 gate, `docs/Tool-Choices.md`).
 - **Track assumption:** this repository targets the **Full-Stack** track (Scope §7/§10: web + backend end to end, 5–7 days). The native mobile app is the separate Mobile Engineer deliverable against the same API and is not in this repo. Per-role instruction sheets (Scope §14, still to follow) may adjust depth — they supersede this pack's scope tags where they conflict.
@@ -105,3 +105,4 @@ Monthly income: ₦600,000
 - Remaining: ₦190,000
 
 All monetary values are represented internally as integer minor units (kobo for NGN), never floating-point values.
+
