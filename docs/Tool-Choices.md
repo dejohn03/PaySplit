@@ -16,8 +16,8 @@ This is the selected project stack. The Talent Nation brief allows candidates to
 | Rate limiting | SlowAPI | Throttles login, password reset and KYC start |
 | Mobile client | Separate track (not this repo) | Scope §7 assigns the native mobile app to the Mobile Engineer role against the same API. This Full-Stack repo builds responsive web; it must not claim the mobile deliverable |
 | Statements | CSV (core MVP); PDF required for complete submission | Scope §6 requires downloadable CSV/PDF; sequence PDF after CSV core rather than excluding it |
-| KYC sandbox | Dojah | Candidate-selected Nigeria identity/liveness integration option |
-| Payments sandbox | Paystack | Candidate-selected payment sandbox option; verify the exact pay-in/transfer products and test-mode capabilities |
+| KYC sandbox | Dojah (planned) | Nigeria identity/liveness provider choice; current adapter is a scaffold and does not call Dojah |
+| Payments sandbox | HePaid | Current NGN test-mode adapter for virtual accounts and payouts; confirm sandbox credentials, supported flows and webhook setup against the provider account |
 | Email | Brevo | Transactional email on the free tier using a verified *sender address* — no custom domain required (Resend without a domain only delivers to the account owner's address). Set `BREVO_API_KEY` + `EMAIL_FROM` to a Brevo-verified sender |
 | Testing | Pytest | Unit and integration testing |
 | Frontend hosting | Vercel | Static frontend deployment option |
@@ -27,7 +27,7 @@ This is the selected project stack. The Talent Nation brief allows candidates to
 
 ## Provider validation checklist
 
-Before implementation (**Phase-0 gate**, `System-Architecture.md` §5 — record pass/fail per item; a failed item follows the documented fallback, never a disguised fake):
+For each provider (**Phase-0 gate**, `System-Architecture.md` §5 — record pass/fail per item; a failed item follows the documented fallback, never a disguised fake):
 - Confirm account eligibility and country support.
 - Confirm sandbox/test-mode availability.
 - Confirm the exact KYC steps and webhook verification mechanism.
@@ -44,3 +44,4 @@ Before implementation (**Phase-0 gate**, `System-Architecture.md` §5 — record
 - Free-tier backend hosting that sleeps (e.g. Render free) threatens the monthly scheduler. Mitigation within the free-only constraint: an external free cron pings `/health` inside the spin-down window and ticks the scheduler daily; the unique user+pay-cycle constraint prevents double execution when the instance wakes or a tick repeats. If the cron fails, cycles are skipped-and-notified (missed-run handling, `PRD.md` rule 13), never duplicated.
 - APScheduler in-process is deliberately simple for the MVP; it assumes one backend instance. Horizontal scaling requires the P1 outbox/worker design.
 - Provider adapters add initial structure but prevent vendor SDKs from contaminating the financial core.
+

@@ -42,8 +42,8 @@
 - Scheduler: APScheduler in-process (MVP, single backend instance; the unique user+pay-cycle constraint still prevents duplicate executions if scaled out). A transactional outbox/worker queue is P1.
 - Rate limiting: SlowAPI on sensitive endpoints (login, reset, KYC start)
 - Statements: CSV in core MVP; PDF generation is required for a complete submission (Scope §6), delivered after the CSV core
-- Nigeria KYC sandbox: Dojah (selected candidate option; verify current sandbox capabilities)
-- Payment sandbox: Paystack (selected candidate option; verify required pay-in/transfer flows)
+- Nigeria KYC sandbox: Dojah is the selected option; the current adapter is only a scaffold and does not call the provider.
+- Payment sandbox: HePaid test integration is implemented for NGN virtual accounts and payouts; verify current sandbox capabilities and credentials.
 - Email: Brevo (verified sender address; no custom domain required on the free tier)
 - Tests: Pytest
 - API contract: OpenAPI
@@ -119,7 +119,7 @@ A region router selects the appropriate KYC adapter from the user's `country_cod
 
 Normalized status mapping (Scope Appendix B): providers normalize to `pending | in_review | approved | rejected` for verification and `pending | success | failed | retrying` for transfers. Internally, verification adds `not_started` (no session) and `requires_action` (e.g. liveness outstanding) — these never come from a provider payload; `retrying` is a transaction-display state over payment attempts, not a provider status. Adapters must map into the provider subset; the application layers the internal extras on top.
 
-Provider verification gate (v1.1): before integration phases (4 and 7 in §10), each selected sandbox (Dojah KYC, Paystack transfers, Brevo sending from a verified sender address) must pass a recorded capability check against `Tool-Choices.md`'s checklist — test-mode flows, webhook signatures, credentials. Outcomes: (a) capable → build the real adapter; (b) incapable → the affected workflow is demonstrated only via the explicitly-labeled simulated income path, the limitation is recorded in the README/delivery notes, and no fake adapter may masquerade as a provider success in a demo. Test doubles (fakes implementing the ports above) are permitted **in automated tests only** (webhook/duplication/failure-path suites); they are never used to claim a provider integration works.
+Provider verification gate (v1.1): each selected sandbox (Dojah KYC, HePaid payments, Brevo email) must pass a recorded capability check against `Tool-Choices.md`'s checklist — test-mode flows, webhook signatures and credentials. HePaid has a test-mode adapter; verify the account-specific flows before relying on it in a demo. The Dojah adapter is currently a scaffold, so KYC must not be presented as a working Dojah integration until provider calls, callback verification and status normalization are implemented and checked. If a provider cannot support a required flow, document the limitation and use only an explicitly labeled simulated path; no fake adapter may masquerade as provider success. Test doubles are permitted **in automated tests only**.
 
 ## 6. Money and allocation engine
 
@@ -224,3 +224,4 @@ paysplit/
 ├── README.md
 └── docker-compose.yml
 ```
+
