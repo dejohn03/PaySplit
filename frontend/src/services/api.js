@@ -150,4 +150,5 @@ export const opsApi = {
   markNotificationRead: (id) => request(`/api/v1/notifications/${id}`, { method: "PATCH" }),
   kycStatus: () => request("/api/v1/kyc/status"),
   startKyc: () => request("/api/v1/kyc/sessions", { method: "POST" }),
+  markKycSubmitted: (id) => request(`/api/v1/kyc/sessions/${id}/submitted`, { method: "POST" }),
 };

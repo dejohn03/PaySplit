@@ -11,8 +11,11 @@ class DojahVerificationProvider:
 
     def start_verification(self, user) -> VerificationResult:
         # Opaque reference only: never place BVN/NIN or other PII in the ID.
+        # Starting a widget session is not the same as submitting identity data.
+        # Keep it actionable until the browser confirms completion or a signed
+        # provider webhook reports an outcome.
         return VerificationResult(
-            status="pending",
+            status="requires_action",
             provider_reference=f"PS-{uuid4().hex.upper()}",
         )
 
