@@ -2,6 +2,7 @@
 
 import logging
 from datetime import datetime, timezone
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,6 +24,7 @@ _PROVIDER_TO_INTERNAL = {
     "rejected": "rejected",
     "failed": "rejected",
     "requires_action": "requires_action",
+    "not_started": "not_started",
 }
 
 
@@ -54,7 +56,11 @@ def start_verification(
         provider_reference=result.provider_reference,
         status=normalize_status(result.status),
         country_code=(user.country_code or "NG").upper(),
-        submitted_at=now,
+        submitted_at=(
+            now
+            if normalize_status(result.status) in {"pending", "in_review", "approved", "rejected"}
+            else None
+        ),
     )
     db.add(verification)
     audit(
@@ -64,6 +70,32 @@ def start_verification(
     db.commit()
     db.refresh(verification)
     return verification, result.redirect_url
+
+
+def mark_submitted(db: Session, user: User, verification_id: UUID) -> KycVerification:
+    """Record that the hosted widget completed; this is not an approval."""
+    verification = db.scalar(
+        select(KycVerification).where(
+            KycVerification.id == verification_id,
+            KycVerification.user_id == user.id,
+            KycVerification.provider == "dojah",
+        )
+    )
+    if verification is None:
+        raise ApiError(404, "NOT_FOUND", "Verification session not found.")
+    # Never let a late browser callback downgrade a signed terminal webhook.
+    if verification.status in {"approved", "rejected"}:
+        return verification
+    if verification.status != "in_review" or verification.submitted_at is None:
+        verification.status = "in_review"
+        verification.submitted_at = datetime.now(timezone.utc)
+        audit(
+            db, "kyc.submitted", user_id=user.id, entity_type="kyc_verification",
+            entity_id=verification.id, metadata={"provider": "dojah"},
+        )
+        db.commit()
+        db.refresh(verification)
+    return verification
 
 
 def refresh_status(
@@ -89,7 +121,7 @@ def _apply_status(db: Session, verification: KycVerification, new_status: str) -
         return verification
     # Terminal outcomes are immutable for a session. A retry creates a new row,
     # so a delayed provider event must never undo an approval or rejection.
-    if verification.status in {"approved", "rejected", "requires_action"}:
+    if verification.status in {"approved", "rejected"}:
         return verification
     verification.status = new_status
     now = datetime.now(timezone.utc)

@@ -96,7 +96,7 @@ def test_kyc_webhook_updates_status_and_dedupes(env, monkeypatch):
     user_id, _ = _user_headers(factory)
     with Session(factory.kw["bind"]) as db:
         db.add(KycVerification(user_id=user_id, provider="dojah",
-                               provider_reference="abc-123", status="pending"))
+                               provider_reference="abc-123", status="requires_action"))
         db.commit()
 
     payload = {
@@ -125,8 +125,8 @@ def test_dojah_widget_completion_requires_identity_and_liveness(env, monkeypatch
     user_id, _ = _user_headers(factory)
     with Session(factory.kw["bind"]) as db:
         db.add_all([
-            KycVerification(user_id=user_id, provider="dojah", provider_reference="ref-pass", status="pending"),
-            KycVerification(user_id=user_id, provider="dojah", provider_reference="ref-fail", status="pending"),
+            KycVerification(user_id=user_id, provider="dojah", provider_reference="ref-pass", status="requires_action"),
+            KycVerification(user_id=user_id, provider="dojah", provider_reference="ref-fail", status="requires_action"),
         ])
         db.commit()
 
@@ -165,7 +165,7 @@ def test_dojah_completed_without_required_steps_stays_in_review(env, monkeypatch
     user_id, _ = _user_headers(factory)
     with Session(factory.kw["bind"]) as db:
         db.add(KycVerification(user_id=user_id, provider="dojah",
-                               provider_reference="ref-incomplete", status="pending"))
+                               provider_reference="ref-incomplete", status="requires_action"))
         db.commit()
     payload = {"reference_id": "ref-incomplete", "verification_status": "Completed", "status": True,
                "data": {"government_data": {"status": True}}}
@@ -193,10 +193,19 @@ def test_dojah_session_returns_only_public_widget_config(env, monkeypatch):
     response = client.post("/api/v1/kyc/sessions", headers=headers)
     assert response.status_code == 201
     data = response.json()
-    assert data["status"] == "pending"
+    assert data["status"] == "requires_action"
     assert data["widget"] == {
         "app_id": "app-public-id", "public_key": "public-widget-key",
         "widget_id": "published-widget-id", "type": "custom",
     }
     assert "server-webhook-secret" not in response.text
     assert "server-api-secret" not in response.text
+
+    submitted = client.post(
+        f"/api/v1/kyc/sessions/{data['id']}/submitted", headers=headers
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "in_review"
+    assert submitted.json()["submitted_at"] is not None
+    assert "server-webhook-secret" not in submitted.text
+    assert "server-api-secret" not in submitted.text

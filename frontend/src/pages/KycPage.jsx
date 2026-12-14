@@ -13,7 +13,7 @@ const statusCopy = {
   in_review: "Your verification is under review. We’ll update this page when a decision is available.",
   approved: "Your identity and liveness checks were approved by Dojah.",
   rejected: "Dojah could not approve this verification. You can start a new check.",
-  requires_action: "The hosted check was closed before completion. You can resume by starting again.",
+  requires_action: "This check has not been submitted yet. Complete Dojah’s hosted flow or start a fresh check.",
 };
 
 export default function KycPage() {
@@ -76,11 +76,18 @@ export default function KycPage() {
         type: widget.type || "custom",
         config: { widget_id: widget.widget_id },
         reference_id: started.provider_reference,
-        onSuccess: () => {
-          // Completion callback is not verification. Only the signed webhook updates KYC status.
+        onSuccess: async () => {
+          // Widget completion is not verification. Record only in_review here;
+          // a signed Dojah webhook remains the sole path to approval/rejection.
           setStep(2);
-          load();
-          if (refreshKyc) refreshKyc();
+          try {
+            const submitted = await opsApi.markKycSubmitted(started.id);
+            setStatus(submitted);
+            await load();
+            if (refreshKyc) refreshKyc();
+          } catch (err) {
+            setError(err);
+          }
         },
         onError: () => setError(new Error("Dojah could not complete a verification step. Please try again.")),
         onClose: () => { load(); },
@@ -130,7 +137,10 @@ export default function KycPage() {
                   {currentStatus !== "not_started" && <div className="kyc-next-step"><span><FileText size={20}/></span><div><b>{completed ? "Provider checks passed" : currentStatus === "rejected" ? "Verification not approved" : currentStatus === "requires_action" ? "Action required" : "Provider confirmation pending"}</b><p>{statusCopy[currentStatus]}</p></div></div>}
                 </div>
               </div>
-              <div className="kyc-form-footer"><button type="button" className="kyc-continue" onClick={onContinue} disabled={busy || (currentStatus === "pending" || currentStatus === "in_review" || completed)}>{busy ? "Opening secure flow…" : completed ? "Verified" : currentStatus === "pending" || currentStatus === "in_review" ? "Awaiting Dojah result" : widgetReady ? "Start secure BVN or NIN check" : "Loading Dojah…"}</button></div>
+              <div className="kyc-form-footer">
+                <button type="button" className="kyc-continue" onClick={onContinue} disabled={busy || (currentStatus === "pending" || currentStatus === "in_review" || completed)}>{busy ? "Opening secure flow…" : completed ? "Verified" : currentStatus === "pending" || currentStatus === "in_review" ? "Awaiting Dojah result" : widgetReady ? "Start secure BVN or NIN check" : "Loading Dojah…"}</button>
+                {(currentStatus === "pending" || currentStatus === "in_review") && <button type="button" className="kyc-restart" onClick={onContinue} disabled={busy}>Didn’t complete the check? Start over</button>}
+              </div>
             </div>
           </section>
         </section>

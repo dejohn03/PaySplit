@@ -1,5 +1,7 @@
 """KYC session and status endpoints."""
 
+import uuid
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -37,6 +39,27 @@ def start_kyc_session(
             "widget_id": settings.dojah_widget_id,
             "type": "custom",
         },
+    }
+
+
+@router.post("/sessions/{verification_id}/submitted")
+def mark_kyc_session_submitted(
+    verification_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        parsed_id = uuid.UUID(verification_id)
+    except ValueError:
+        raise ApiError(404, "NOT_FOUND", "Verification session not found.")
+    verification = kyc_service.mark_submitted(db, user, parsed_id)
+    return {
+        "id": str(verification.id),
+        "provider": verification.provider,
+        "provider_reference": verification.provider_reference,
+        "status": verification.status,
+        "submitted_at": verification.submitted_at.isoformat() if verification.submitted_at else None,
+        "verified_at": verification.verified_at.isoformat() if verification.verified_at else None,
     }
 
 
