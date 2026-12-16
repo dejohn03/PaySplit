@@ -14,6 +14,7 @@ import SettingsPage from "./pages/SettingsPage";
 import TransactionsPage from "./pages/TransactionsPage";
 import ReferencePreviewRoute from "./pages/ReferencePreviews";
 import { AboutPage, BlogPage, ContactPage } from "./pages/MarketingPages";
+import { AdminGuard, AdminLayout, AdminLoginPage, AdminOverviewPage, AdminSettingsPage, AdminUsersPage, AdminUserDetailPage } from "./pages/AdminPages";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -32,6 +33,13 @@ export default function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route element={<AdminGuard><AdminLayout /></AdminGuard>}>
+            <Route path="/admin" element={<AdminOverviewPage />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+            <Route path="/admin/users/:userId" element={<AdminUserDetailPage />} />
+            <Route path="/admin/settings" element={<AdminSettingsPage />} />
+          </Route>
           <Route path="/login" element={<LandingPage />} />
           <Route path="/register" element={<LandingPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />

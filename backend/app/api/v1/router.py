@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    admin,
     auth,
     beneficiaries,
     executions,
@@ -19,6 +20,7 @@ from app.api.v1 import (
 
 router = APIRouter()
 router.include_router(auth.router)
+router.include_router(admin.router)
 router.include_router(users.router)
 router.include_router(wallets.router)
 router.include_router(beneficiaries.router)

@@ -7,6 +7,8 @@
 - Verify email ownership at registration (`email_verified_at`); password reset and email notifications require a verified email.
 - Rate-limit login, password reset, KYC start and other sensitive endpoints (SlowAPI).
 - MFA is a bonus (Scope §4): if built, sequence it with/after OTP login, storing factors per the same secret-handling rules.
+- Admin console access is server-enforced by `ADMIN_EMAILS`, a comma-separated deployment-side allowlist of verified account emails. An empty allowlist denies all admin access; there is no self-service role promotion. Configure the value in the backend host's environment and never in a `VITE_` variable. Admin reads are audited; console responses omit identity-document values and mask payout destinations.
+- Admin-initiated salary split execution is separately disabled by default. Enabling `ADMIN_SANDBOX_PAYOUTS_ENABLED` requires an additional backend opt-in, a non-production environment, and the API rejects HePaid URLs that do not identify a dev/test/sandbox host. The action previews the latest income event and current split plan, requires typed confirmation and an idempotency key, and still applies KYC/tier limits and duplicate-cycle protection. This is a sandbox workflow only, not production payroll or production payout readiness.
 
 ## 2. Secrets and configuration
 - Keep API keys, database credentials, JWT signing keys and webhook secrets in environment/host secret storage.

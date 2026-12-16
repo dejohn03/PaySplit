@@ -198,6 +198,41 @@ def test_password_reset_requires_verified_email_and_revokes_sessions(env):
     assert new_login.status_code == 200
 
 
+def test_change_password_requires_current_password_and_revokes_sessions(env):
+    client, sent, factory = env
+    _register(client)
+    client.post("/api/v1/auth/email/verify", json={"token": _token_from(sent[0])})
+    login = client.post(
+        "/api/v1/auth/login", json={"email": "ada@example.com", "password": "correct-horse-1"}
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    wrong = client.post(
+        "/api/v1/auth/password/change",
+        headers=headers,
+        json={"current_password": "wrong-password", "new_password": "new-secret-123"},
+    )
+    assert wrong.status_code == 400
+
+    changed = client.post(
+        "/api/v1/auth/password/change",
+        headers=headers,
+        json={"current_password": "correct-horse-1", "new_password": "new-secret-123"},
+    )
+    assert changed.status_code == 204
+    assert client.post("/api/v1/auth/refresh").status_code == 401
+    assert client.post(
+        "/api/v1/auth/login", json={"email": "ada@example.com", "password": "correct-horse-1"}
+    ).status_code == 401
+    assert client.post(
+        "/api/v1/auth/login", json={"email": "ada@example.com", "password": "new-secret-123"}
+    ).status_code == 200
+
+    with Session(factory.kw["bind"]) as db:
+        actions = list(db.scalars(select(AuditLog.action)).all())
+    assert "auth.password_changed" in actions
+
+
 def test_profile_patch_and_audit_trail(env):
     client, sent, factory = env
     _register(client)

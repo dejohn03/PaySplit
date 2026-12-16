@@ -85,6 +85,7 @@ export const authApi = {
   resendVerification: () => request("/api/v1/auth/email/resend-verification", { method: "POST" }),
   forgotPassword: (email) => request("/api/v1/auth/password/forgot", { method: "POST", body: { email } }),
   resetPassword: (data) => request("/api/v1/auth/password/reset", { method: "POST", body: data }),
+  changePassword: (data) => request("/api/v1/auth/password/change", { method: "POST", body: data }),
   requestOtp: (email) => request("/api/v1/auth/otp/request", { method: "POST", body: { email } }),
   verifyOtp: (data) => request("/api/v1/auth/otp/verify", { method: "POST", body: data }),
   sessions: () => request("/api/v1/auth/sessions"),
@@ -138,6 +139,34 @@ export const executionsApi = {
   list: () => request("/api/v1/executions?limit=20"),
   get: (id) => request(`/api/v1/executions/${id}`),
   retry: (id) => request(`/api/v1/executions/${id}/retry`, { method: "POST" }),
+};
+
+export const adminApi = {
+  me: () => request("/api/v1/admin/me"),
+  overview: () => request("/api/v1/admin/overview"),
+  users: ({ search = "", verification = "", limit = 10, offset = 0 } = {}) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (search) params.set("search", search);
+    if (verification) params.set("verification", verification);
+    return request(`/api/v1/admin/users?${params.toString()}`);
+  },
+  userDetail: (id) => request(`/api/v1/admin/users/${encodeURIComponent(id)}`),
+  userTransactions: (id, { search = "", limit = 10, offset = 0 } = {}) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (search) params.set("search", search);
+    return request(`/api/v1/admin/users/${encodeURIComponent(id)}/transactions?${params.toString()}`);
+  },
+  userSplits: (id) => request(`/api/v1/admin/users/${encodeURIComponent(id)}/splits`),
+  userWallets: (id) => request(`/api/v1/admin/users/${encodeURIComponent(id)}/wallets`),
+  userBeneficiaries: (id) => request(`/api/v1/admin/users/${encodeURIComponent(id)}/beneficiaries`),
+  salaryPreview: (id, incomeEventId) =>
+    request(`/api/v1/admin/users/${encodeURIComponent(id)}/salary-preview?income_event_id=${encodeURIComponent(incomeEventId)}`),
+  paySalary: (id, data, idempotencyKey) =>
+    request(`/api/v1/admin/users/${encodeURIComponent(id)}/pay-salary`, {
+      method: "POST",
+      body: data,
+      headers: { "Idempotency-Key": idempotencyKey },
+    }),
 };
 
 export const opsApi = {

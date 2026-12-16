@@ -5,6 +5,7 @@ import App from "./App.jsx";
 import "./index.css";
 import "./styles/figma-dashboard.css";
 import "./styles/landing.css";
+import "./styles/admin-console.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

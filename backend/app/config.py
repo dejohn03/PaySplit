@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     unverified_disbursement_limit_minor: int = 0
     verified_disbursement_limit_minor: int = 500_000_000  # NGN 5,000,000 sandbox default
 
+    # Server-side email allowlist for privileged admin routes. Empty fails closed.
+    # Only accounts with a verified email can use the admin console.
+    admin_emails: str = ""
+    # Extra opt-in for administrator-initiated payouts; must still target a dev/test HePaid URL.
+    admin_sandbox_payouts_enabled: bool = False
+
     # Secret guarding POST /internal/scheduler/tick (free external cron).
     scheduler_tick_secret: str = ""
     webhook_secret: str = ""
@@ -58,6 +64,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def admin_email_list(self) -> set[str]:
+        return {email.strip().lower() for email in self.admin_emails.split(",") if email.strip()}
 
 
 @lru_cache

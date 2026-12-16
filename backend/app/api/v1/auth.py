@@ -11,6 +11,7 @@ from app.integrations.email.sender import send_email
 from app.models import AuthSession, User
 from app.schemas.auth import (
     EmailVerifyRequest,
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
     OtpRequest,
@@ -22,6 +23,7 @@ from app.schemas.auth import (
     UserPublic,
 )
 from app.security.dependencies import get_current_user
+from app.security.passwords import hash_password, verify_password
 from app.security.rate_limit import limiter
 from app.security.tokens import hash_refresh_token
 from app.services import auth_service, otp_service
@@ -239,4 +241,29 @@ def reset_password(
     request: Request, payload: ResetPasswordRequest, db: Session = Depends(get_db)
 ):
     auth_service.reset_password(db, payload.token, payload.new_password)
+    return Response(status_code=204)
+
+
+@router.post("/password/change", status_code=204)
+@limiter.limit("10/minute")
+def change_password(
+    request: Request,
+    payload: ChangePasswordRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.current_password, user.password_hash):
+        raise ApiError(400, "VALIDATION_ERROR", "Current password is incorrect.")
+    if verify_password(payload.new_password, user.password_hash):
+        raise ApiError(422, "VALIDATION_ERROR", "Choose a different new password.")
+    user.password_hash = hash_password(payload.new_password)
+    audit(
+        db,
+        "auth.password_changed",
+        user_id=user.id,
+        entity_type="user",
+        entity_id=user.id,
+    )
+    db.commit()
+    auth_service.revoke_all_sessions(db, user)
     return Response(status_code=204)
