@@ -204,6 +204,33 @@ def test_admin_overview_is_minimized_and_reads_are_audited(admin_env, monkeypatc
     assert {"admin.console_accessed", "admin.overview_viewed", "admin.users_viewed"} <= actions
 
 
+def test_admin_activity_pages_are_audited_and_mask_destination_values(admin_env, monkeypatch):
+    client, factory, _ = admin_env
+    _allow_emails(monkeypatch, "admin@example.com")
+
+    transactions = client.get("/api/v1/admin/transactions?search=Sam&limit=10")
+    assert transactions.status_code == 200
+    transaction = transactions.json()["items"][0]
+    assert transaction["user_email"] == "sam@example.com"
+    assert transaction["description"] == "test allocation"
+
+    destinations = client.get("/api/v1/admin/destinations?kind=beneficiary")
+    assert destinations.status_code == 200
+    destination = destinations.json()["items"][0]
+    assert destination["masked_destination"].endswith("7890")
+    assert "1234567890" not in str(destinations.json())
+    assert "provider_reference" not in str(destinations.json())
+    assert "identity" not in str(destinations.json()).lower()
+
+    rules = client.get("/api/v1/admin/split-rules?status=active")
+    assert rules.status_code == 200
+    assert rules.json()["items"][0]["name"] == "Emergency savings"
+
+    with Session(factory.kw["bind"]) as db:
+        actions = set(db.scalars(select(AuditLog.action)).all())
+    assert {"admin.transactions_viewed", "admin.destinations_viewed", "admin.split_rules_viewed"} <= actions
+
+
 def test_user_search_is_paginated_and_non_admin_is_denied(admin_env, monkeypatch):
     client, _, ids = admin_env
     _allow_emails(monkeypatch, "admin@example.com")

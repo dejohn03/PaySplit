@@ -12,9 +12,11 @@ import KycPage from "./pages/KycPage";
 import RulesPage from "./pages/RulesPage";
 import SettingsPage from "./pages/SettingsPage";
 import TransactionsPage from "./pages/TransactionsPage";
+import AnalyticsPage from "./pages/AnalyticsPage";
 import ReferencePreviewRoute from "./pages/ReferencePreviews";
 import { AboutPage, BlogPage, ContactPage } from "./pages/MarketingPages";
 import { AdminGuard, AdminLayout, AdminLoginPage, AdminOverviewPage, AdminSettingsPage, AdminUsersPage, AdminUserDetailPage } from "./pages/AdminPages";
+import { AdminAnalyticsPage, AdminDestinationsPage, AdminSplitRulesPage, AdminTransactionsPage } from "./pages/AdminExtraPages";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -38,6 +40,11 @@ export default function App() {
             <Route path="/admin" element={<AdminOverviewPage />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/admin/users/:userId" element={<AdminUserDetailPage />} />
+            <Route path="/admin/transactions" element={<AdminTransactionsPage />} />
+            <Route path="/admin/destinations" element={<AdminDestinationsPage />} />
+            <Route path="/admin/wallets" element={<AdminDestinationsPage initialKind="wallet" />} />
+            <Route path="/admin/split-rules" element={<AdminSplitRulesPage />} />
+            <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
             <Route path="/admin/settings" element={<AdminSettingsPage />} />
           </Route>
           <Route path="/login" element={<LandingPage />} />
@@ -51,6 +58,7 @@ export default function App() {
             <Route path="/beneficiaries" element={<BeneficiariesPage />} />
             <Route path="/rules" element={<RulesPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/verify-identity" element={<KycPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/help" element={<HelpPage />} />

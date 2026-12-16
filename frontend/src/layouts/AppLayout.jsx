@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
   BadgeCheck,
+  BarChart3,
   Bell,
   CircleHelp,
   Copy,
@@ -21,15 +22,16 @@ import { useAuth } from "../context/AuthContext";
 import { opsApi } from "../services/api";
 
 const NAV = [
-  { to: "/dashboard", label: "Home", end: true, Icon: House },
-  { to: "/transactions", label: "History", Icon: ArrowLeftRight },
-  { to: "/wallets", label: "Wallets", Icon: Wallet },
-  { to: "/beneficiaries", label: "Destinations", Icon: UsersRound },
+  { to: "/dashboard", label: "Dashboard", end: true, Icon: House },
+  { to: "/transactions", label: "Transactions", Icon: ArrowLeftRight },
+  { to: "/wallets", label: "My Wallet", Icon: Wallet },
+  { to: "/beneficiaries", label: "Destination", Icon: UsersRound },
   { to: "/rules", label: "Split Rules", Icon: PieChart },
 ];
 const SECONDARY = [
+  { to: "/analytics", label: "Analytics", Icon: BarChart3 },
   { to: "/verify-identity", label: "Complete onboarding", Icon: BadgeCheck },
-  { to: "/settings", label: "Settings", Icon: Settings },
+  { to: "/settings", label: "Profile & Settings", Icon: Settings },
   { to: "/help", label: "Help & support", Icon: CircleHelp },
 ];
 

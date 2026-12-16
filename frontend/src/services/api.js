@@ -144,6 +144,23 @@ export const executionsApi = {
 export const adminApi = {
   me: () => request("/api/v1/admin/me"),
   overview: () => request("/api/v1/admin/overview"),
+  transactions: ({ search = "", status = "", limit = 20, offset = 0 } = {}) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (search) params.set("search", search);
+    if (status) params.set("status", status);
+    return request(`/api/v1/admin/transactions?${params.toString()}`);
+  },
+  destinations: ({ search = "", kind = "all", status = "", limit = 20, offset = 0 } = {}) => {
+    const params = new URLSearchParams({ kind, limit: String(limit), offset: String(offset) });
+    if (search) params.set("search", search);
+    if (status) params.set("status", status);
+    return request(`/api/v1/admin/destinations?${params.toString()}`);
+  },
+  splitRules: ({ search = "", status = "all", limit = 20, offset = 0 } = {}) => {
+    const params = new URLSearchParams({ status, limit: String(limit), offset: String(offset) });
+    if (search) params.set("search", search);
+    return request(`/api/v1/admin/split-rules?${params.toString()}`);
+  },
   users: ({ search = "", verification = "", limit = 10, offset = 0 } = {}) => {
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     if (search) params.set("search", search);
@@ -171,6 +188,12 @@ export const adminApi = {
 
 export const opsApi = {
   dashboard: () => request("/api/v1/dashboard/summary"),
+  transactionList: ({ status = "", search = "", limit = 100, offset = 0 } = {}) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (status) params.set("status", status);
+    if (search) params.set("search", search);
+    return request(`/api/v1/transactions?${params.toString()}`);
+  },
   transactions: (query = "") => request(`/api/v1/transactions?limit=20${query}`),
   transaction: (id) => request(`/api/v1/transactions/${id}`),
   receipt: (id, format = "csv") => download(`/api/v1/transactions/${id}/receipt?format=${format}`, `receipt.${format}`),

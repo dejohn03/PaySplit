@@ -227,6 +227,181 @@ def overview(admin: User = Depends(require_admin_user), db: Session = Depends(ge
     }
 
 
+@router.get("/transactions")
+def admin_transactions(
+    search: str | None = Query(default=None, max_length=100),
+    status: str | None = Query(default=None, pattern="^(pending|success|failed|retrying)$"),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(require_admin_user),
+    db: Session = Depends(get_db),
+):
+    query = select(Transaction, User).join(User, User.id == Transaction.user_id)
+    count_query = select(func.count(Transaction.id)).join(User, User.id == Transaction.user_id)
+    if status:
+        query = query.where(Transaction.status == status)
+        count_query = count_query.where(Transaction.status == status)
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        predicate = or_(
+            Transaction.description.ilike(term),
+            Transaction.type.ilike(term),
+            User.full_name.ilike(term),
+            User.email.ilike(term),
+        )
+        query = query.where(predicate)
+        count_query = count_query.where(predicate)
+    total = db.scalar(count_query) or 0
+    rows = db.execute(
+        query.order_by(Transaction.created_at.desc(), Transaction.id.desc())
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    _audit_read(db, admin, "admin.transactions_viewed", metadata={"result_count": len(rows), "offset": offset})
+    return {
+        "items": [
+            {
+                "id": str(transaction.id),
+                "user_id": str(user.id),
+                "user_name": user.full_name,
+                "user_email": user.email,
+                "type": transaction.type,
+                "description": transaction.description or "",
+                "amount_minor": transaction.amount_minor,
+                "currency": transaction.currency,
+                "status": transaction.status,
+                "created_at": transaction.created_at.isoformat() if transaction.created_at else None,
+            }
+            for transaction, user in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/destinations")
+def admin_destinations(
+    search: str | None = Query(default=None, max_length=100),
+    kind: str = Query(default="all", pattern="^(all|wallet|beneficiary)$"),
+    status: str | None = Query(default=None, pattern="^(active|inactive)$"),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(require_admin_user),
+    db: Session = Depends(get_db),
+):
+    wallet_query = select(Wallet, User).join(User, User.id == Wallet.user_id)
+    wallet_count = select(func.count(Wallet.id)).join(User, User.id == Wallet.user_id)
+    beneficiary_query = select(Beneficiary, User).join(User, User.id == Beneficiary.user_id)
+    beneficiary_count = select(func.count(Beneficiary.id)).join(User, User.id == Beneficiary.user_id)
+    if status:
+        wallet_query = wallet_query.where(Wallet.status == status)
+        wallet_count = wallet_count.where(Wallet.status == status)
+        beneficiary_query = beneficiary_query.where(Beneficiary.status == status)
+        beneficiary_count = beneficiary_count.where(Beneficiary.status == status)
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        wallet_filter = or_(Wallet.name.ilike(term), User.full_name.ilike(term), User.email.ilike(term))
+        beneficiary_filter = or_(Beneficiary.display_name.ilike(term), Beneficiary.provider.ilike(term), User.full_name.ilike(term), User.email.ilike(term))
+        wallet_query = wallet_query.where(wallet_filter)
+        wallet_count = wallet_count.where(wallet_filter)
+        beneficiary_query = beneficiary_query.where(beneficiary_filter)
+        beneficiary_count = beneficiary_count.where(beneficiary_filter)
+    wallet_total = 0 if kind == "beneficiary" else (db.scalar(wallet_count) or 0)
+    beneficiary_total = 0 if kind == "wallet" else (db.scalar(beneficiary_count) or 0)
+    candidates = []
+    candidate_limit = offset + limit
+    if kind in {"all", "wallet"}:
+        candidates.extend(("wallet", record, owner) for record, owner in db.execute(
+            wallet_query.order_by(Wallet.created_at.desc(), Wallet.id.desc()).limit(candidate_limit)
+        ).all())
+    if kind in {"all", "beneficiary"}:
+        candidates.extend(("beneficiary", record, owner) for record, owner in db.execute(
+            beneficiary_query.order_by(Beneficiary.created_at.desc(), Beneficiary.id.desc()).limit(candidate_limit)
+        ).all())
+    candidates.sort(key=lambda item: (item[1].created_at, str(item[1].id)), reverse=True)
+    selected = candidates[offset:offset + limit]
+    items = []
+    for record_kind, record, owner in selected:
+        item = {
+            "id": str(record.id),
+            "kind": record_kind,
+            "owner_id": str(owner.id),
+            "owner_name": owner.full_name,
+            "owner_email": owner.email,
+            "name": record.name if record_kind == "wallet" else record.display_name,
+            "status": record.status,
+            "created_at": record.created_at.isoformat() if record.created_at else None,
+        }
+        if record_kind == "wallet":
+            item.update({"currency": record.currency, "provider": None, "masked_destination": None})
+        else:
+            item.update({
+                "currency": None,
+                "provider": record.provider,
+                "masked_destination": masked_destination(record.protected_destination_reference),
+            })
+        items.append(item)
+    _audit_read(db, admin, "admin.destinations_viewed", metadata={"kind": kind, "result_count": len(items), "offset": offset})
+    return {"items": items, "total": wallet_total + beneficiary_total, "limit": limit, "offset": offset}
+
+
+@router.get("/split-rules")
+def admin_split_rules(
+    search: str | None = Query(default=None, max_length=100),
+    status: str = Query(default="all", pattern="^(all|active|inactive)$"),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(require_admin_user),
+    db: Session = Depends(get_db),
+):
+    query = select(SplitRule, User).join(User, User.id == SplitRule.user_id)
+    count_query = select(func.count(SplitRule.id)).join(User, User.id == SplitRule.user_id)
+    if status == "active":
+        query = query.where(SplitRule.is_active.is_(True))
+        count_query = count_query.where(SplitRule.is_active.is_(True))
+    elif status == "inactive":
+        query = query.where(SplitRule.is_active.is_(False))
+        count_query = count_query.where(SplitRule.is_active.is_(False))
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        predicate = or_(SplitRule.name.ilike(term), User.full_name.ilike(term), User.email.ilike(term))
+        query = query.where(predicate)
+        count_query = count_query.where(predicate)
+    total = db.scalar(count_query) or 0
+    rows = db.execute(
+        query.order_by(SplitRule.created_at.desc(), SplitRule.id.desc()).offset(offset).limit(limit)
+    ).all()
+    wallet_ids = {rule.destination_id for rule, _ in rows if rule.destination_type == "wallet"}
+    beneficiary_ids = {rule.destination_id for rule, _ in rows if rule.destination_type == "beneficiary"}
+    wallet_names = {row.id: row.name for row in db.scalars(select(Wallet).where(Wallet.id.in_(wallet_ids))).all()} if wallet_ids else {}
+    beneficiary_names = {row.id: row.display_name for row in db.scalars(select(Beneficiary).where(Beneficiary.id.in_(beneficiary_ids))).all()} if beneficiary_ids else {}
+    _audit_read(db, admin, "admin.split_rules_viewed", metadata={"result_count": len(rows), "offset": offset})
+    return {
+        "items": [
+            {
+                "id": str(rule.id),
+                "user_id": str(owner.id),
+                "user_name": owner.full_name,
+                "user_email": owner.email,
+                "name": rule.name,
+                "destination_type": rule.destination_type,
+                "destination_name": wallet_names.get(rule.destination_id) or beneficiary_names.get(rule.destination_id) or "Unavailable destination",
+                "allocation_type": rule.allocation_type,
+                "fixed_amount_minor": rule.fixed_amount_minor,
+                "percentage_basis_points": rule.percentage_basis_points,
+                "priority": rule.priority,
+                "is_active": rule.is_active,
+                "created_at": rule.created_at.isoformat() if rule.created_at else None,
+            }
+            for rule, owner in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
 def _latest_kyc_subquery():
     return (
         select(

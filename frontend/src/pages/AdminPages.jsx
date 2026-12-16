@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarDays, CreditCard, LayoutDashboard, LogOut, RefreshCw, Search, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, MapPin, PieChart, RefreshCw, Search, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
 
 import { StatusBadge, Loading } from "../components/common";
 import BrandLogo from "../components/BrandLogo";
@@ -103,8 +103,13 @@ function AdminHeader() {
     <header className="admin-topbar">
       <Link to="/admin" className="admin-brand" aria-label="PaySplit admin overview"><BrandLogo tone="dark" size="compact" /></Link>
       <nav className="admin-nav" aria-label="Administrator navigation">
-        <NavLink to="/admin" end><LayoutDashboard size={16} />Overview</NavLink>
-        <NavLink to="/admin/users"><Users size={16} />Manage Users</NavLink>
+        <NavLink to="/admin" end><LayoutDashboard size={16} />Dashboard</NavLink>
+        <NavLink to="/admin/users"><Users size={16} />Users</NavLink>
+        <NavLink to="/admin/transactions"><ArrowLeftRight size={16} />Transactions</NavLink>
+        <NavLink to="/admin/destinations"><MapPin size={16} />Destinations</NavLink>
+        <NavLink to="/admin/wallets"><Wallet size={16} />Wallets</NavLink>
+        <NavLink to="/admin/split-rules"><PieChart size={16} />Split Rules</NavLink>
+        <NavLink to="/admin/analytics"><BarChart3 size={16} />Analytics</NavLink>
         <NavLink to="/admin/settings"><Settings size={16} />Settings</NavLink>
       </nav>
       <div className="admin-topbar-user"><span className="admin-avatar">{(user?.full_name || "A").slice(0, 1).toUpperCase()}</span><span>{user?.full_name || "Admin"}</span><button type="button" onClick={signOut} aria-label="Sign out"><LogOut size={16} /></button></div>
