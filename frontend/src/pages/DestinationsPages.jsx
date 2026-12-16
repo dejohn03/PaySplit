@@ -154,7 +154,7 @@ export function BeneficiariesPage() {
   const [banksLoading, setBanksLoading] = useState(true);
   const [banksError, setBanksError] = useState(null);
   const [form, setForm] = useState({
-    display_name: "", beneficiary_type: "person", provider: "hepaid", bank_name: "", bank_code: "", account_number: "",
+    display_name: "", beneficiary_type: "person", category: "", narration: "", provider: "hepaid", bank_name: "", bank_code: "", account_number: "",
   });
 
   const load = useCallback(async () => {
@@ -187,9 +187,9 @@ export function BeneficiariesPage() {
         display_name: form.display_name,
         beneficiary_type: form.beneficiary_type,
         provider: form.provider,
-        payout_details: { bank_name: form.bank_name, bank_code: form.bank_code, account_number: form.account_number },
+        payout_details: { bank_name: form.bank_name, bank_code: form.bank_code, account_number: form.account_number, category: form.category, narration: form.narration },
       });
-      setForm({ display_name: "", beneficiary_type: "person", provider: "hepaid", bank_name: "", bank_code: "", account_number: "" });
+      setForm({ display_name: "", beneficiary_type: "person", category: "", narration: "", provider: "hepaid", bank_name: "", bank_code: "", account_number: "" });
       await load();
     } catch (err) {
       setError(err);
@@ -226,12 +226,20 @@ export function BeneficiariesPage() {
             <option value="business">Business</option>
           </select>
         </Field>
+        <Field label="Category">
+          <select className="input" required value={form.category} onChange={(e) => setForm((current) => ({ ...current, category: e.target.value }))}>
+            <option value="">Choose a category</option><option>Emergency</option><option>Food &amp; Drinks</option><option>Family Support</option><option>Housing</option><option>Education</option><option>Other</option>
+          </select>
+        </Field>
         <Field label="Bank name">
           {banksLoading ? <select className="input" disabled><option>Loading banks…</option></select> : banks.length ? <select className="input" required value={form.bank_code} onChange={(e) => { const bank = banks.find((item) => item.code === e.target.value); setForm((current) => ({ ...current, bank_code: e.target.value, bank_name: bank?.name || "" })); }}><option value="">Choose a bank</option>{banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}</select> : <input className="input" required value={form.bank_name} onChange={(e) => setForm((current) => ({ ...current, bank_name: e.target.value }))} placeholder="e.g. Zenith Bank PLC" />}
         </Field>
         {!banksLoading && banks.length === 0 ? <Field label="Bank code"><input className="input" required value={form.bank_code} onChange={(e) => setForm((current) => ({ ...current, bank_code: e.target.value }))} placeholder="e.g. 058" />{banksError ? <small className="text-neutral-500">Bank list unavailable; enter the bank code manually.</small> : null}</Field> : null}
         <Field label="Account number (10 digits)">
           <input className="input" required minLength={10} maxLength={10} pattern="[0-9]{10}" value={form.account_number} onChange={(e) => setForm((current) => ({ ...current, account_number: e.target.value.replace(/\D/g, "").slice(0, 10) }))} inputMode="numeric" autoComplete="off" />
+        </Field>
+        <Field label="Payment narration / reference note (optional)">
+          <input className="input" maxLength={300} value={form.narration} onChange={(e) => setForm((current) => ({ ...current, narration: e.target.value }))} placeholder="e.g. Monthly support" />
         </Field>
         <button className="btn-primary md:col-span-2" disabled={banksLoading}>Add beneficiary</button>
       </form>

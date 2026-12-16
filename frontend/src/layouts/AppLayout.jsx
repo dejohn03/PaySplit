@@ -71,7 +71,7 @@ export default function AppLayout() {
   const location = useLocation();
   const isKycRoute = location.pathname === "/verify-identity";
   const isRulesScreen = location.pathname === "/rules";
-  const isDestinationsScreen = location.pathname === "/destinations";
+  const isDestinationsScreen = location.pathname === "/destinations" || location.pathname.startsWith("/beneficiaries/");
   const setupParams = new URLSearchParams(location.search);
   const isSetupRoute = location.pathname === "/dashboard" && (setupParams.get("setup-checklist") === "1" || setupParams.get("setup-dashboard") === "1");
   const isTransactionsReference = import.meta.env.DEV && location.pathname === "/transactions" && setupParams.get("transactionsPreview") === "1";

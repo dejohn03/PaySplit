@@ -104,6 +104,8 @@ export const walletsApi = {
 
 export const beneficiariesApi = {
   list: () => request("/api/v1/beneficiaries?limit=100"),
+  get: (id) => request(`/api/v1/beneficiaries/${encodeURIComponent(id)}`),
+  summary: (id) => request(`/api/v1/beneficiaries/${encodeURIComponent(id)}/summary`),
   create: (data) => request("/api/v1/beneficiaries", { method: "POST", body: data }),
   update: (id, data) => request(`/api/v1/beneficiaries/${id}`, { method: "PATCH", body: data }),
   deactivate: (id) => request(`/api/v1/beneficiaries/${id}`, { method: "DELETE" }),

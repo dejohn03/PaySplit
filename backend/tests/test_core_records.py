@@ -68,7 +68,7 @@ def _beneficiary(client, headers, name="Mother") -> dict:
             "display_name": name,
             "beneficiary_type": "person",
             "provider": "hepaid",
-            "payout_details": {"bank_name": "Zenith Bank PLC", "bank_code": "058", "account_number": "0123456789"},
+            "payout_details": {"bank_name": "Zenith Bank PLC", "bank_code": "058", "account_number": "0123456789", "category": "Family Support", "narration": "Monthly support"},
         },
     )
     assert response.status_code == 201, response.text
@@ -108,7 +108,13 @@ def test_beneficiary_encryption_masking_and_reactivation(env):
     created = _beneficiary(client, headers)
     assert created["masked_destination"] == "••••6789"
     assert created["bank_name"] == "Zenith Bank PLC"
+    assert created["category"] == "Family Support"
+    assert created["narration"] == "Monthly support"
     assert "0123456789" not in str(created)
+    summary = client.get(f"/api/v1/beneficiaries/{created['id']}/summary", headers=headers)
+    assert summary.status_code == 200
+    assert summary.json()["total_allocated_minor"] == 0
+    assert summary.json()["allocations"] == []
 
     with Session(factory.kw["bind"]) as db:
         stored = db.get(Beneficiary, uuid.UUID(created["id"]))

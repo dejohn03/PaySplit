@@ -3,12 +3,12 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
 from app.database import get_db
-from app.models import Beneficiary, User
+from app.models import Beneficiary, ExecutionAllocation, SplitExecution, SplitRule, User
 from app.schemas.core import BeneficiaryCreate, BeneficiaryList, BeneficiaryPublic, BeneficiaryUpdate
 from app.security.dependencies import get_current_user
 from app.security.encryption import decrypt_details, masked_destination
@@ -21,11 +21,15 @@ router = APIRouter(prefix="/beneficiaries", tags=["beneficiaries"])
 def _public(beneficiary: Beneficiary) -> BeneficiaryPublic:
     bank_name = None
     bank_code = None
+    category = None
+    narration = None
     if beneficiary.protected_destination_reference:
         try:
             payout_details = decrypt_details(beneficiary.protected_destination_reference)
             bank_name = payout_details.get("bank_name")
             bank_code = payout_details.get("bank_code")
+            category = payout_details.get("category")
+            narration = payout_details.get("narration")
         except ValueError:
             pass
     return BeneficiaryPublic(
@@ -36,6 +40,8 @@ def _public(beneficiary: Beneficiary) -> BeneficiaryPublic:
         provider=beneficiary.provider,
         bank_name=bank_name,
         bank_code=bank_code,
+        category=category,
+        narration=narration,
         masked_destination=masked_destination(beneficiary.protected_destination_reference),
         status=beneficiary.status,
         created_at=beneficiary.created_at,
@@ -80,6 +86,60 @@ def create_beneficiary(
         payout_details=payload.payout_details,
     )
     return _public(beneficiary)
+
+
+@router.get("/{beneficiary_id}/summary")
+def beneficiary_summary(
+    beneficiary_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return a user's beneficiary details and split-allocation history."""
+    beneficiary = destinations_service.get_beneficiary(db, user, _parse_id(beneficiary_id))
+    total_allocated = db.scalar(
+        select(func.coalesce(func.sum(func.coalesce(
+            ExecutionAllocation.actual_amount_minor,
+            ExecutionAllocation.planned_amount_minor,
+        )), 0))
+        .join(SplitExecution, SplitExecution.id == ExecutionAllocation.execution_id)
+        .where(
+            SplitExecution.user_id == user.id,
+            ExecutionAllocation.destination_type == "beneficiary",
+            ExecutionAllocation.destination_id == beneficiary.id,
+            ExecutionAllocation.status == "success",
+        )
+    )
+    rows = db.execute(
+        select(ExecutionAllocation, SplitExecution, SplitRule.name)
+        .join(SplitExecution, SplitExecution.id == ExecutionAllocation.execution_id)
+        .outerjoin(SplitRule, SplitRule.id == ExecutionAllocation.split_rule_id)
+        .where(
+            SplitExecution.user_id == user.id,
+            ExecutionAllocation.destination_type == "beneficiary",
+            ExecutionAllocation.destination_id == beneficiary.id,
+        )
+        .order_by(ExecutionAllocation.created_at.desc(), ExecutionAllocation.id.desc())
+        .limit(100)
+    ).all()
+    return {
+        "beneficiary": _public(beneficiary),
+        "total_allocated_minor": int(total_allocated or 0),
+        "allocations": [
+            {
+                "id": str(allocation.id),
+                "reference": f"SPL-{str(execution.id)[:8].upper()}",
+                "rule_name": rule_name or "Split allocation",
+                "amount_minor": allocation.actual_amount_minor
+                if allocation.actual_amount_minor is not None
+                else allocation.planned_amount_minor,
+                "currency": execution.currency,
+                "status": allocation.status,
+                "pay_cycle_key": execution.pay_cycle_key,
+                "created_at": allocation.created_at,
+            }
+            for allocation, execution, rule_name in rows
+        ],
+    }
 
 
 @router.get("/{beneficiary_id}", response_model=BeneficiaryPublic)

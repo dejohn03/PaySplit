@@ -29,7 +29,7 @@ export default function DestinationsOverviewPage() {
   const [banks, setBanks] = useState([]);
   const [banksLoading, setBanksLoading] = useState(false);
   const [banksError, setBanksError] = useState(null);
-  const [form, setForm] = useState({ name: "", beneficiary_type: "person", bank_name: "", bank_code: "", account_number: "" });
+  const [form, setForm] = useState({ name: "", beneficiary_type: "person", category: "", narration: "", bank_name: "", bank_code: "", account_number: "" });
   const [selected, setSelected] = useState({});
 
   const load = useCallback(async () => {
@@ -80,7 +80,7 @@ export default function DestinationsOverviewPage() {
   const allVisibleSelected = rows.length > 0 && rows.every((item) => selected[item.id]);
 
   function startCreate() {
-    setForm({ name: "", beneficiary_type: "person", bank_name: "", bank_code: "", account_number: "" });
+    setForm({ name: "", beneficiary_type: "person", category: "", narration: "", bank_name: "", bank_code: "", account_number: "" });
     setModal({ type: "create", kind: tab });
     if (tab === "Beneficiary") void loadBanks();
   }
@@ -95,7 +95,7 @@ export default function DestinationsOverviewPage() {
           display_name: form.name.trim(),
           beneficiary_type: form.beneficiary_type,
           provider: "hepaid",
-          payout_details: { bank_name: form.bank_name.trim(), bank_code: form.bank_code.trim(), account_number: form.account_number.trim() },
+          payout_details: { bank_name: form.bank_name.trim(), bank_code: form.bank_code.trim(), account_number: form.account_number.trim(), category: form.category, narration: form.narration.trim() },
         });
       } else if (modal?.type === "create") {
         await walletsApi.create({ name: form.name.trim(), currency: "NGN" });
@@ -197,10 +197,10 @@ export default function DestinationsOverviewPage() {
                     <td className="destination-name-cell">{tab === "Wallet" ? <><span className="destination-row-icon"><Wallet size={14}/></span>{name}</> : name}</td>
                     <td>{provider}</td>
                     <td>{tab === "Wallet" ? <StatusBadge status={item.status}/> : <span className="masked-account">{item.masked_destination || "Protected"}</span>}</td>
-                    <td><span className="destination-category">{tab === "Wallet" ? "Wallet" : prettyProvider(item.beneficiary_type)}</span></td>
+                    <td><span className="destination-category">{tab === "Wallet" ? "Wallet" : (item.category || prettyProvider(item.beneficiary_type))}</span></td>
                     <td className="destination-next-split">—</td>
                     <td className="dest-action-cell"><div className="destination-row-actions">
-                      {tab === "Wallet" ? <Link to={`/wallets/${item.id}`} title="View wallet" aria-label={`View ${name}`}><Eye size={15}/></Link> : <button type="button" title="View details" aria-label={`View ${name}`} onClick={() => setModal({ type: "view", kind: tab, item })}><Eye size={15}/></button>}
+                      {tab === "Wallet" ? <Link to={`/wallets/${item.id}`} title="View wallet" aria-label={`View ${name}`}><Eye size={15}/></Link> : <Link to={`/beneficiaries/${item.id}`} title="View beneficiary details" aria-label={`View ${name}`}><Eye size={15}/></Link>}
                       <button type="button" title="Edit name and category" aria-label={`Edit ${name}`} onClick={() => startEdit(item)}><Pencil size={14}/></button>
                       <button type="button" className={item.status === "active" ? "is-danger" : "is-reactivate"} title={item.status === "active" ? "Pause destination" : "Reactivate destination"} aria-label={item.status === "active" ? `Pause ${name}` : `Reactivate ${name}`} onClick={() => toggleStatus(item)}>{item.status === "active" ? <Trash2 size={14}/> : <Plus size={14}/>}</button>
                     </div></td>
@@ -216,15 +216,17 @@ export default function DestinationsOverviewPage() {
       {modal ? <div className="destinations-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(null); }}>
         {modal.type === "view" ? <section className="destinations-modal destinations-detail-modal" role="dialog" aria-modal="true" aria-labelledby="destination-detail-title">
           <div className="destinations-modal-head"><div><p className="destinations-eyebrow">DESTINATION DETAILS</p><h2 id="destination-detail-title">{modal.item.display_name}</h2></div><button type="button" aria-label="Close" onClick={() => setModal(null)}><X size={18}/></button></div>
-          <dl className="destination-detail-list"><div><dt>Type</dt><dd>{prettyProvider(modal.item.beneficiary_type)}</dd></div><div><dt>Bank name</dt><dd>{bankNameFor(modal.item)}</dd></div><div><dt>Account number</dt><dd>{modal.item.masked_destination || "Protected"}</dd></div><div><dt>Status</dt><dd><StatusBadge status={modal.item.status}/></dd></div><div><dt>Added</dt><dd>{formatDateTime(modal.item.created_at)}</dd></div></dl>
+          <dl className="destination-detail-list"><div><dt>Type</dt><dd>{prettyProvider(modal.item.beneficiary_type)}</dd></div><div><dt>Bank name</dt><dd>{bankNameFor(modal.item)}</dd></div><div><dt>Account number</dt><dd>{modal.item.masked_destination || "Protected"}</dd></div><div><dt>Category</dt><dd>{modal.item.category || prettyProvider(modal.item.beneficiary_type)}</dd></div><div><dt>Narration</dt><dd>{modal.item.narration || "No note added"}</dd></div><div><dt>Status</dt><dd><StatusBadge status={modal.item.status}/></dd></div><div><dt>Added</dt><dd>{formatDateTime(modal.item.created_at)}</dd></div></dl>
           <p className="destination-security-note">Payout details stay protected. Only the masked account reference is shown here.</p>
           <div className="destinations-modal-actions"><button type="button" className="destinations-create" onClick={() => setModal(null)}>Done</button></div>
         </section> : <form className="destinations-modal" onSubmit={submitForm}>
           <div className="destinations-modal-head"><div><p className="destinations-eyebrow">{modal.type === "create" ? "NEW DESTINATION" : "UPDATE DESTINATION"}</p><h2>{modal.type === "create" ? (modal.kind === "Wallet" ? "Create a wallet" : "Add beneficiary") : "Edit destination"}</h2></div><button type="button" aria-label="Close" onClick={() => setModal(null)}><X size={18}/></button></div>
           <label htmlFor="destination-name">{modal.kind === "Wallet" ? "Wallet name" : "Recipient name"}</label><input id="destination-name" autoFocus required maxLength={120} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder={modal.kind === "Wallet" ? "e.g. Emergency fund" : "e.g. Alex Johnson"}/>
           {modal.kind === "Beneficiary" ? <>
-            <label htmlFor="destination-category">Category</label><select id="destination-category" value={form.beneficiary_type} onChange={(event) => setForm((current) => ({ ...current, beneficiary_type: event.target.value }))}><option value="person">Person</option><option value="business">Business</option></select>
+            <label htmlFor="destination-recipient-type">Recipient type</label><select id="destination-recipient-type" value={form.beneficiary_type} onChange={(event) => setForm((current) => ({ ...current, beneficiary_type: event.target.value }))}><option value="person">Person</option><option value="business">Business</option></select>
             {modal.type === "create" ? <>
+              <label htmlFor="destination-category">Category</label><select id="destination-category" required value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}><option value="">Choose a category</option><option>Emergency</option><option>Food &amp; Drinks</option><option>Family Support</option><option>Housing</option><option>Education</option><option>Other</option></select>
+              <label htmlFor="destination-narration">Payment narration / reference note (optional)</label><textarea id="destination-narration" maxLength={300} value={form.narration} onChange={(event) => setForm((current) => ({ ...current, narration: event.target.value }))} placeholder="Add a note for this recipient"/>
               <label htmlFor="destination-bank-name">Bank Name</label>
               {banksLoading ? <select id="destination-bank-name" disabled><option>Loading banks…</option></select> : banks.length ? <select id="destination-bank-name" required value={form.bank_code} onChange={(event) => { const bank = banks.find((item) => item.code === event.target.value); setForm((current) => ({ ...current, bank_code: event.target.value, bank_name: bank?.name || "" })); }}><option value="">Choose a bank</option>{banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}</select> : <>
                 <input id="destination-bank-name" required value={form.bank_name} onChange={(event) => setForm((current) => ({ ...current, bank_name: event.target.value }))} placeholder="e.g. Zenith Bank PLC"/>
