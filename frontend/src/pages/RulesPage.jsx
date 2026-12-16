@@ -1,187 +1,141 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowDownUp, ChevronRight, Pencil, Plus, Search, SlidersHorizontal, ToggleLeft, ToggleRight, X } from "lucide-react";
 
-import { AllocationDonut, EmptyState, ErrorBox, Field, Loading, PageHeader, StatusBadge } from "../components/common";
-import { beneficiariesApi, rulesApi, walletsApi } from "../services/api";
-import { formatMoney, toMinor } from "../utils/format";
+import { EmptyState, ErrorBox, Loading, StatusBadge } from "../components/common";
+import { beneficiariesApi, opsApi, rulesApi, walletsApi } from "../services/api";
+import { formatDate, formatMoney, toMinor } from "../utils/format";
+
+const emptyForm = { name: "", destination_type: "wallet", destination_id: "", allocation_type: "percentage", amount: "", priority: 1 };
+const BAR_COLORS = ["#2d95f4", "#0b315f", "#368bca", "#05264f", "#18a65a", "#8663dc", "#f4a642"];
+
+function displayRuleValue(rule) {
+  return rule.allocation_type === "percentage"
+    ? `${(Number(rule.percentage_basis_points || 0) / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 })}%`
+    : formatMoney(rule.fixed_amount_minor || 0);
+}
 
 export default function RulesPage() {
-  const [rules, setRules] = useState(null);
+  const [rules, setRules] = useState([]);
   const [wallets, setWallets] = useState([]);
   const [beneficiaries, setBeneficiaries] = useState([]);
-  const [error, setError] = useState(null);
-  const [form, setForm] = useState({
-    name: "", destination_type: "wallet", destination_id: "",
-    allocation_type: "percentage", amount: "", priority: 1,
-  });
-  const [previewIncome, setPreviewIncome] = useState("");
+  const [summary, setSummary] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [previewIncome, setPreviewIncome] = useState("");
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState(null);
+  const [filter, setFilter] = useState("All");
+  const [search, setSearch] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
+    setBusy(true);
     setError(null);
     try {
-      const [r, w, b] = await Promise.all([rulesApi.list(), walletsApi.list(), beneficiariesApi.list()]);
-      setRules(r.items);
-      setWallets(w.items);
-      setBeneficiaries(b.items);
+      const [ruleResponse, walletResponse, beneficiaryResponse, dashboard] = await Promise.all([
+        rulesApi.list(), walletsApi.list(), beneficiariesApi.list(), opsApi.dashboard(),
+      ]);
+      const items = ruleResponse.items || [];
+      setRules(items);
+      setWallets(walletResponse.items || []);
+      setBeneficiaries(beneficiaryResponse.items || []);
+      setSummary(dashboard);
+      if (dashboard.salary?.amount_minor) {
+        setPreviewIncome((Number(dashboard.salary.amount_minor) / 100).toFixed(2));
+        try { setPreview(await rulesApi.preview({ income_amount_minor: dashboard.salary.amount_minor })); }
+        catch { setPreview(null); }
+      } else {
+        setPreview(null);
+        setPreviewIncome("");
+      }
     } catch (err) {
       setError(err);
+    } finally {
+      setBusy(false);
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   const destinations = form.destination_type === "wallet" ? wallets : beneficiaries;
+  const destinationName = (rule) => {
+    const list = rule.destination_type === "wallet" ? wallets : beneficiaries;
+    const match = list.find((item) => item.id === rule.destination_id);
+    return match?.name || match?.display_name || "Destination unavailable";
+  };
+  const allocatedByRule = useMemo(() => new Map((preview?.allocations || []).map((item) => [item.rule_id, item.amount_minor])), [preview]);
+  const shownRules = useMemo(() => rules.filter((rule) => {
+    const stateMatch = filter === "All" || (filter === "Active" ? rule.is_active : !rule.is_active);
+    const textMatch = `${rule.name} ${destinationName(rule)}`.toLowerCase().includes(search.toLowerCase());
+    return stateMatch && textMatch;
+  }), [rules, filter, search, wallets, beneficiaries]);
+  const activeCount = rules.filter((rule) => rule.is_active).length;
+  const pieItems = (preview?.allocations || []).filter((item) => item.amount_minor > 0);
+  const pieTotal = pieItems.reduce((total, item) => total + Number(item.amount_minor || 0), 0);
+  const incomeMinor = preview?.income_amount_minor || summary?.salary?.amount_minor || 0;
+  const remainingMinor = preview?.remaining_minor ?? Math.max(0, Number(incomeMinor) - pieTotal);
 
-  async function onCreate(event) {
+  function openCreate() { setEditing(null); setForm({ ...emptyForm, destination_id: "" }); setModalOpen(true); }
+  function openEdit(rule) {
+    setEditing(rule);
+    setForm({ name: rule.name, destination_type: rule.destination_type, destination_id: rule.destination_id, allocation_type: rule.allocation_type, amount: rule.allocation_type === "percentage" ? String(Number(rule.percentage_basis_points || 0) / 100) : String(Number(rule.fixed_amount_minor || 0) / 100), priority: rule.priority });
+    setModalOpen(true);
+  }
+
+  async function saveRule(event) {
     event.preventDefault();
     setError(null);
+    setSaving(true);
     try {
-      const payload = {
-        name: form.name,
-        destination_type: form.destination_type,
-        destination_id: form.destination_id || destinations[0]?.id,
-        allocation_type: form.allocation_type,
-        priority: Number(form.priority),
-      };
-      if (!payload.destination_id) throw new Error("Create a wallet or beneficiary first, then add a rule to it.");
-      if (form.allocation_type === "percentage") {
-        payload.percentage_basis_points = Math.round(Number(form.amount) * 100);
-      } else {
-        payload.fixed_amount_minor = toMinor(form.amount);
-      }
-      await rulesApi.create(payload);
-      setForm({ ...form, name: "", amount: "" });
+      const payload = { name: form.name.trim(), destination_type: form.destination_type, destination_id: form.destination_id || destinations[0]?.id, allocation_type: form.allocation_type, priority: Number(form.priority) };
+      if (!payload.destination_id) throw new Error("Create a wallet or beneficiary before adding a rule.");
+      if (form.allocation_type === "percentage") payload.percentage_basis_points = Math.round(Number(form.amount) * 100);
+      else payload.fixed_amount_minor = toMinor(form.amount);
+      if (editing) await rulesApi.update(editing.id, payload);
+      else await rulesApi.create(payload);
+      setModalOpen(false);
       await load();
-    } catch (err) {
-      setError(err);
-    }
+    } catch (err) { setError(err); }
+    finally { setSaving(false); }
   }
 
   async function toggle(rule) {
     setError(null);
-    try {
-      await rulesApi.update(rule.id, { is_active: !rule.is_active });
-      await load();
-    } catch (err) {
-      setError(err);
-    }
+    try { await rulesApi.update(rule.id, { is_active: !rule.is_active }); await load(); }
+    catch (err) { setError(err); }
   }
 
-  async function onPreview(event) {
+  async function runPreview(event) {
     event.preventDefault();
     setError(null);
-    setPreview(null);
-    try {
-      setPreview(await rulesApi.preview({ income_amount_minor: toMinor(previewIncome) }));
-    } catch (err) {
-      setError(err);
-    }
+    try { setPreview(await rulesApi.preview({ income_amount_minor: toMinor(previewIncome) })); setPreviewModalOpen(false); }
+    catch (err) { setError(err); }
   }
 
-  return (
-    <div>
-      <PageHeader title="Split rules" subtitle="Fixed amounts and percentages, executed in priority order each pay cycle." />
-      <ErrorBox error={error} />
+  if (busy && !summary) return <div className="rules-overview"><Loading message="Loading split rules…"/></div>;
 
-      <form onSubmit={onCreate} className="card mb-4 grid max-w-3xl gap-3 md:grid-cols-2">
-        <Field label="Rule name">
-          <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Tithe" />
-        </Field>
-        <Field label="Priority (lower runs first)">
-          <input className="input" type="number" min="0" required value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} />
-        </Field>
-        <Field label="Destination type">
-          <select className="input" value={form.destination_type} onChange={(e) => setForm({ ...form, destination_type: e.target.value, destination_id: "" })}>
-            <option value="wallet">Wallet</option>
-            <option value="beneficiary">Beneficiary</option>
-          </select>
-        </Field>
-        <Field label="Destination">
-          <select className="input" required value={form.destination_id} onChange={(e) => setForm({ ...form, destination_id: e.target.value })}>
-            <option value="">Select…</option>
-            {destinations.map((d) => (
-              <option key={d.id} value={d.id}>{d.name || d.display_name}</option>
-            ))}
-          </select>
-        </Field>
-        <fieldset>
-          <legend className="text-sm font-medium text-neutral-700">Allocation type</legend>
-          <div className="mt-2 flex gap-4 text-sm">
-            <label className="flex items-center gap-1">
-              <input type="radio" name="atype" checked={form.allocation_type === "percentage"} onChange={() => setForm({ ...form, allocation_type: "percentage" })} /> Percentage
-            </label>
-            <label className="flex items-center gap-1">
-              <input type="radio" name="atype" checked={form.allocation_type === "fixed"} onChange={() => setForm({ ...form, allocation_type: "fixed" })} /> Fixed amount
-            </label>
-          </div>
-        </fieldset>
-        <Field label={form.allocation_type === "percentage" ? "Percentage (%)" : "Amount (₦)"}>
-          <input className="input" type="number" min="0.01" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-        </Field>
-        <button className="btn-primary md:col-span-2">Add rule</button>
-      </form>
+  return <div className="rules-overview">
+    <div className="rules-page-heading"><div><p className="rules-eyebrow">YOUR MONEY</p><h1>Split Rules</h1><div className="rules-breadcrumb"><Link to="/dashboard">Dashboard</Link><span>/</span><b>Split Rules</b></div></div><button type="button" className="rules-add-button" onClick={openCreate}><Plus size={16}/>Add new rule</button></div>
+    <ErrorBox error={error}/>
 
-      {!rules ? <Loading /> : rules.length === 0 ? <EmptyState message="No rules yet. Add your first rule above — percentages are calculated on gross income, rounded down." /> : (
-        <ul className="space-y-3">
-          {rules.map((rule) => (
-            <li key={rule.id} className="card flex items-center justify-between">
-              <span>
-                <span className="font-medium text-neutral-800">{rule.name}</span>{" "}
-                <span className="text-sm text-neutral-500">
-                  {rule.allocation_type === "percentage"
-                    ? `${(rule.percentage_basis_points / 100).toFixed(2)}%`
-                    : formatMoney(rule.fixed_amount_minor)}
-                  {" · priority "}
-                  {rule.priority}
-                </span>
-              </span>
-              <span className="flex items-center gap-2">
-                <StatusBadge status={rule.is_active ? "active" : "inactive"} />
-                <button type="button" className="btn-secondary" onClick={() => toggle(rule)}>
-                  {rule.is_active ? "Deactivate" : "Reactivate"}
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <section className="rules-summary-card">
+      <div className="rules-summary-top"><div><span className="rules-mini-label">{summary?.salary ? "LATEST RECORDED INCOME" : "SALARY ALLOCATION PREVIEW"}</span><strong>{summary?.salary ? formatMoney(summary.salary.amount_minor, summary.currency) : "No income event yet"}</strong><small>{summary?.salary ? `Recorded ${formatDate(String(summary.salary.received_at || "").slice(0,10))}` : "Your rule distribution appears here after a salary event is recorded."}</small></div><div className="rules-summary-aside"><span>Allocated by active rules</span><b>{formatMoney(preview?.total_allocated_minor ?? summary?.total_allocated_minor ?? 0, summary?.currency)}</b></div><div className="rules-summary-aside rules-remaining"><span>Remaining after split</span><b>{formatMoney(remainingMinor, summary?.currency)}</b></div></div>
+      {pieTotal > 0 ? <><div className="rules-allocation-bar" aria-label="Income allocation breakdown">{pieItems.map((item, index) => <span key={item.rule_id} title={`${item.label}: ${formatMoney(item.amount_minor, summary?.currency)}`} style={{ width: `${(Number(item.amount_minor) / Number(incomeMinor || pieTotal)) * 100}%`, background: BAR_COLORS[index % BAR_COLORS.length] }}/>)}</div><div className="rules-allocation-legend">{pieItems.map((item, index) => <span key={item.rule_id}><i style={{ background: BAR_COLORS[index % BAR_COLORS.length] }}/>{item.label}</span>)}{remainingMinor > 0 ? <span><i className="rules-remaining-swatch"/>Remaining</span> : null}</div></> : <div className="rules-no-allocation"><span>No allocation preview available.</span><button type="button" onClick={() => setPreviewModalOpen(true)}>Preview an income amount <ChevronRight size={14}/></button></div>}
+      <footer className="rules-summary-footer"><span>{activeCount} active {activeCount === 1 ? "rule" : "rules"} · Rules run in priority order</span><button type="button" onClick={() => setPreviewModalOpen(true)}><SlidersHorizontal size={13}/> Preview another income</button></footer>
+    </section>
 
-      <section className="card mt-4">
-        <h2 className="font-medium text-neutral-800">Preview a split</h2>
-        <form onSubmit={onPreview} className="mt-3 flex max-w-md items-end gap-2">
-          <Field label="Income amount (₦)">
-            <input className="input" type="number" min="0" step="0.01" required value={previewIncome} onChange={(e) => setPreviewIncome(e.target.value)} />
-          </Field>
-          <button className="btn-primary">Preview</button>
-        </form>
-        {preview ? (
-          <>
-          <div className="mt-4">
-            <AllocationDonut
-              allocations={preview.allocations}
-              remainingMinor={preview.remaining_minor}
-              totalMinor={preview.income_amount_minor}
-            />
-          </div>
-          <table className="mt-5 w-full text-sm">
-            <tbody>
-              {preview.allocations.map((a) => (
-                <tr key={a.rule_id} className="border-b border-neutral-100">
-                  <td className="py-2">{a.label}</td>
-                  <td className="py-2 text-right tabular-nums">{formatMoney(a.amount_minor)}</td>
-                </tr>
-              ))}
-              <tr className="font-medium">
-                <td className="py-2">Remaining</td>
-                <td className="py-2 text-right tabular-nums">{formatMoney(preview.remaining_minor)}</td>
-              </tr>
-            </tbody>
-          </table>
-          </>
-        ) : null}
-      </section>
-    </div>
-  );
+    <section className="rules-table-card">
+      <header className="rules-table-heading"><div><h2>All split rules</h2><p>Rules are applied in priority order on each eligible income event.</p></div><div className="rules-table-tools"><label className="rules-search"><Search size={15}/><input aria-label="Search split rules" placeholder="Search rules" value={search} onChange={(event) => setSearch(event.target.value)}/></label><div className="rules-filter-tabs" role="group" aria-label="Filter rules">{["All", "Active", "Paused"].map((value) => <button key={value} type="button" className={filter === value || (filter === "Paused" && value === "Paused") ? (filter === value ? "active" : "") : ""} onClick={() => setFilter(value === "Paused" ? "Paused" : value)}>{value}</button>)}</div></div></header>
+      {!rules.length ? <div className="rules-table-empty"><EmptyState message="No split rules yet. Add a rule to automatically allocate future income."/><button type="button" className="rules-add-button" onClick={openCreate}><Plus size={15}/>Add your first rule</button></div> : shownRules.length === 0 ? <div className="rules-table-empty"><EmptyState message="No rules match your search or filter."/></div> : <div className="rules-table-scroll"><table className="rules-table"><thead><tr><th>Rule name</th><th>Destination</th><th>Allocation method</th><th>Set on</th><th>Most recent amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{shownRules.map((rule) => <tr key={rule.id}><td><strong className="rules-name">{rule.name}</strong><small className="rules-priority">Priority {rule.priority}</small></td><td><span className={`rules-destination-icon ${rule.destination_type}`} aria-hidden="true">{rule.destination_type === "wallet" ? "W" : "↗"}</span>{destinationName(rule)}<small className="rules-destination-type">{rule.destination_type}</small></td><td><span className="rules-method-pill">{rule.allocation_type === "percentage" ? "Percentage" : "Fixed"}</span>{displayRuleValue(rule)}</td><td>{formatDate(String(rule.created_at || "").slice(0,10))}</td><td className="rules-table-amount">{allocatedByRule.has(rule.id) ? formatMoney(allocatedByRule.get(rule.id), summary?.currency) : "—"}</td><td><StatusBadge status={rule.is_active ? "active" : "inactive"}/></td><td><div className="rules-row-actions"><button type="button" aria-label={`Edit ${rule.name}`} title="Edit rule" onClick={() => openEdit(rule)}><Pencil size={14}/></button><button type="button" aria-label={rule.is_active ? `Pause ${rule.name}` : `Activate ${rule.name}`} title={rule.is_active ? "Pause rule" : "Activate rule"} onClick={() => toggle(rule)}>{rule.is_active ? <ToggleRight size={17}/> : <ToggleLeft size={17}/>}</button></div></td></tr>)}</tbody></table></div>}
+      {rules.length > 0 ? <footer className="rules-table-footer">Showing {shownRules.length} of {rules.length} rules<Link to="/transactions">View transactions <ChevronRight size={14}/></Link></footer> : null}
+    </section>
+
+    {modalOpen ? <div className="rules-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}><form className="rules-modal" onSubmit={saveRule}><header><div><p className="rules-eyebrow">RULE SETUP</p><h2>{editing ? "Edit split rule" : "Add a split rule"}</h2></div><button type="button" aria-label="Close" onClick={() => setModalOpen(false)}><X size={18}/></button></header><div className="rules-form-grid"><label>Rule name<input required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Monthly savings"/></label><label>Priority (lower runs first)<input type="number" min="0" required value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}/></label><label>Destination type<select value={form.destination_type} onChange={(event) => setForm({ ...form, destination_type: event.target.value, destination_id: "" })}><option value="wallet">Wallet</option><option value="beneficiary">Beneficiary</option></select></label><label>Destination<select required value={form.destination_id} onChange={(event) => setForm({ ...form, destination_id: event.target.value })}><option value="">Select destination</option>{destinations.map((item) => <option key={item.id} value={item.id}>{item.name || item.display_name}</option>)}</select></label><label>Allocation method<select value={form.allocation_type} onChange={(event) => setForm({ ...form, allocation_type: event.target.value })}><option value="percentage">Percentage</option><option value="fixed">Fixed amount</option></select></label><label>{form.allocation_type === "percentage" ? "Percentage (%)" : "Amount (₦)"}<input type="number" min="0.01" step="0.01" required value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })}/></label></div><p className="rules-modal-note">Percentages are calculated on gross income and rounded down. Rules run in priority order.</p><footer><button type="button" className="rules-modal-cancel" onClick={() => setModalOpen(false)}>Cancel</button><button className="rules-add-button" type="submit" disabled={saving}>{saving ? "Saving…" : editing ? "Save changes" : "Add rule"}</button></footer></form></div> : null}
+
+    {previewModalOpen ? <div className="rules-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewModalOpen(false); }}><form className="rules-modal rules-preview-modal" onSubmit={runPreview}><header><div><p className="rules-eyebrow">WHAT IF?</p><h2>Preview a split</h2></div><button type="button" aria-label="Close" onClick={() => setPreviewModalOpen(false)}><X size={18}/></button></header><label className="rules-preview-field">Income amount (₦)<input type="number" min="0.01" step="0.01" required value={previewIncome} onChange={(event) => setPreviewIncome(event.target.value)} placeholder="Enter an income amount"/></label><p className="rules-modal-note">This preview is not a payment. It shows how your current active rules would allocate the amount.</p><footer><button type="button" className="rules-modal-cancel" onClick={() => setPreviewModalOpen(false)}>Cancel</button><button className="rules-add-button" type="submit"><ArrowDownUp size={14}/>Preview</button></footer></form></div> : null}
+  </div>;
 }
