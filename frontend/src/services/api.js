@@ -105,7 +105,14 @@ export const walletsApi = {
 export const beneficiariesApi = {
   list: () => request("/api/v1/beneficiaries?limit=100"),
   get: (id) => request(`/api/v1/beneficiaries/${encodeURIComponent(id)}`),
-  summary: (id) => request(`/api/v1/beneficiaries/${encodeURIComponent(id)}/summary`),
+  summary: (id, params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+    });
+    const suffix = query.toString();
+    return request(`/api/v1/beneficiaries/${encodeURIComponent(id)}/summary${suffix ? `?${suffix}` : ""}`);
+  },
   create: (data) => request("/api/v1/beneficiaries", { method: "POST", body: data }),
   update: (id, data) => request(`/api/v1/beneficiaries/${id}`, { method: "PATCH", body: data }),
   deactivate: (id) => request(`/api/v1/beneficiaries/${id}`, { method: "DELETE" }),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowDownUp, Bell, ChevronRight, Pencil, Plus, Search, SlidersHorizontal, ToggleLeft, ToggleRight, X } from "lucide-react";
 import BrandLogo from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
@@ -20,6 +20,8 @@ function displayRuleValue(rule) {
 export default function RulesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const destinationId = searchParams.get("destinationId");
   const [rules, setRules] = useState([]);
   const [wallets, setWallets] = useState([]);
   const [beneficiaries, setBeneficiaries] = useState([]);
@@ -74,9 +76,10 @@ export default function RulesPage() {
   const allocatedByRule = useMemo(() => new Map((preview?.allocations || []).map((item) => [item.rule_id, item.amount_minor])), [preview]);
   const shownRules = useMemo(() => rules.filter((rule) => {
     const stateMatch = filter === "All" || (filter === "Active" ? rule.is_active : !rule.is_active);
+    const destinationMatch = !destinationId || (rule.destination_type === "beneficiary" && rule.destination_id === destinationId);
     const textMatch = `${rule.name} ${destinationName(rule)}`.toLowerCase().includes(search.toLowerCase());
-    return stateMatch && textMatch;
-  }), [rules, filter, search, wallets, beneficiaries]);
+    return stateMatch && destinationMatch && textMatch;
+  }), [rules, filter, search, wallets, beneficiaries, destinationId]);
   const activeCount = rules.filter((rule) => rule.is_active).length;
   const pieItems = (preview?.allocations || []).filter((item) => item.amount_minor > 0);
   const pieTotal = pieItems.reduce((total, item) => total + Number(item.amount_minor || 0), 0);
@@ -129,6 +132,7 @@ export default function RulesPage() {
       <div className="rules-reference-tools"><button type="button" aria-label="Search rules" onClick={() => document.querySelector(".rules-search input")?.focus()}><Search size={15}/></button><button type="button" aria-label="Notifications" onClick={() => navigate("/settings")}><Bell size={15}/></button><Link to="/settings" className="rules-reference-user"><span>{(user?.full_name || user?.email || "A").slice(0,1).toUpperCase()}</span>{(user?.full_name || "Account").split(" ")[0]}</Link></div>
     </header>
     <div className="rules-page-heading"><div><p className="rules-eyebrow">YOUR MONEY</p><h1>Split Rules</h1><div className="rules-breadcrumb"><Link to="/dashboard">Dashboard</Link><span>/</span><b>Split Rules</b></div></div><button type="button" className="rules-add-button" onClick={openCreate}><Plus size={16}/>Add New Rule</button></div>
+    {destinationId ? <p className="rules-destination-filter-note">Showing rules linked to this beneficiary. <Link to="/rules">Clear filter</Link></p> : null}
     <ErrorBox error={error}/>
 
     <section className="rules-summary-card">

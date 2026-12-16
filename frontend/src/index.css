@@ -472,3 +472,31 @@ body:has(.setup-complete-viewport){overflow:hidden}
 @media(max-width:420px){.beneficiary-detail-page{padding:0 7px 20px}.beneficiary-info-column{grid-template-columns:1fr}.beneficiary-total-card,.beneficiary-linked-card{min-height:0}.beneficiary-account-card{grid-column:auto}.beneficiary-detail-titlebar{padding:10px}.beneficiary-detail-heading h1{font-size:18px}}
 @media(max-width:760px){.destinations-reference-page{padding:20px 14px 30px}.destinations-reference-page .destinations-activity-head{align-items:flex-start;flex-direction:column;gap:8px}.destinations-reference-page .destinations-activity-tools{width:100%;justify-content:space-between}.destinations-reference-page .destinations-search{flex:1;width:auto}.destinations-reference-table{margin:0 8px;width:calc(100% - 16px)}.destinations-reference-page .destinations-toolbar{margin:0 8px}.destinations-reference-page .destinations-activity-footer{padding-left:9px}}
 @media(max-width:430px){.destinations-reference-page{padding:16px 10px 24px}.destinations-reference-page .destinations-heading h1{font-size:20px}.destinations-reference-page .destinations-create{padding:7px 8px;font-size:9px}.destinations-reference-page .destinations-tabs button{padding:7px 8px}.destinations-status-filters button{padding:5px 6px}}
+
+/* Beneficiary detail interactions and responsive feedback */
+.destination-row-actions .destination-view-link{display:inline-flex;width:auto;min-width:54px;height:25px;gap:4px;padding:0 7px;border:1px solid #dbe8f1;border-radius:6px;background:#f7fbfe;color:#167fbd;font-size:8px;font-weight:650;white-space:nowrap}
+.destination-row-actions .destination-view-link:hover{background:#eaf6ff;color:#096ca7}
+.beneficiary-selection-bar{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid #edf0f2;background:#f7fbfe;color:#4d5a64;font-size:9px}
+.beneficiary-selection-bar span{margin-right:auto;font-weight:650}
+.beneficiary-selection-bar button{display:inline-flex;align-items:center;gap:4px;padding:5px 7px;border:1px solid #dce5eb;border-radius:6px;background:#fff;color:#347ba4;font-size:8px;font-weight:600;cursor:pointer}
+.beneficiary-history-detail-button{display:grid;width:24px;height:24px;place-items:center;border:1px solid #e4e9ed;border-radius:6px;background:#fff;color:#5b6972;cursor:pointer}
+.beneficiary-history-detail-button:hover{border-color:#a9d4ed;background:#f1f9fe;color:#1184c6}
+.beneficiary-pagination{display:flex;align-items:center;gap:6px;color:#687680;white-space:nowrap}
+.beneficiary-pagination button{padding:5px 7px;border:1px solid #e0e6eb;border-radius:6px;background:#fff;color:#337da5;font-size:8px;cursor:pointer}
+.beneficiary-pagination button:disabled{color:#aab2b8;background:#f7f8f9;cursor:not-allowed}
+.beneficiary-transfer-modal-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:16px;background:#11192366}
+.beneficiary-transfer-modal{width:min(440px,100%);padding:16px;border:1px solid #e8ecef;border-radius:14px;background:#fff;box-shadow:0 20px 70px #101b2930}
+.beneficiary-transfer-modal>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;padding-bottom:11px;border-bottom:1px solid #edf0f2}
+.beneficiary-transfer-modal>header p{margin:0 0 4px;color:#8b959d;font-size:8px;letter-spacing:.09em}
+.beneficiary-transfer-modal>header h2{margin:0;color:#28353e;font-size:15px}
+.beneficiary-transfer-modal>header button{display:grid;width:27px;height:27px;place-items:center;border:0;border-radius:6px;background:#f5f7f8;color:#59666e;cursor:pointer}
+.beneficiary-transfer-modal dl{display:grid;gap:0;margin:0}
+.beneficiary-transfer-modal dl>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #f0f2f4;font-size:10px}
+.beneficiary-transfer-modal dt{color:#87929a}
+.beneficiary-transfer-modal dd{margin:0;color:#34414b;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.beneficiary-modal-done,.beneficiary-retry-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;padding:8px 12px;border:1px solid #1689d2;border-radius:7px;background:#1689d2;color:#fff;font-size:10px;font-weight:650;cursor:pointer}
+.beneficiary-retry-button{margin:10px 12px}
+.beneficiary-inline-error{margin:7px 0;color:#8a6262;font-size:9px;line-height:1.45}
+.beneficiary-history-footer{flex-wrap:wrap}
+@media(max-width:760px){.beneficiary-history-footer{gap:8px}.beneficiary-selection-bar{flex-wrap:wrap}.beneficiary-selection-bar span{flex-basis:100%}}
+.rules-destination-filter-note{margin:0 auto 10px;padding:9px 11px;border:1px solid #dcecf7;border-radius:8px;background:#f4faff;color:#52636e;font-size:10px}.rules-destination-filter-note a{margin-left:5px;color:#1689d2;font-weight:650;text-decoration:none}

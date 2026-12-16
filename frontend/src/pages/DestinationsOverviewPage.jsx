@@ -200,7 +200,7 @@ export default function DestinationsOverviewPage() {
                     <td><span className="destination-category">{tab === "Wallet" ? "Wallet" : (item.category || prettyProvider(item.beneficiary_type))}</span></td>
                     <td className="destination-next-split">—</td>
                     <td className="dest-action-cell"><div className="destination-row-actions">
-                      {tab === "Wallet" ? <Link to={`/wallets/${item.id}`} title="View wallet" aria-label={`View ${name}`}><Eye size={15}/></Link> : <Link to={`/beneficiaries/${item.id}`} title="View beneficiary details" aria-label={`View ${name}`}><Eye size={15}/></Link>}
+                      {tab === "Wallet" ? <Link to={`/wallets/${item.id}`} title="View wallet" aria-label={`View ${name}`}><Eye size={15}/></Link> : <Link className="destination-view-link" to={`/beneficiaries/${item.id}`} title="View beneficiary details" aria-label={`View details for ${name}`}><Eye size={14}/><span>Details</span></Link>}
                       <button type="button" title="Edit name and category" aria-label={`Edit ${name}`} onClick={() => startEdit(item)}><Pencil size={14}/></button>
                       <button type="button" className={item.status === "active" ? "is-danger" : "is-reactivate"} title={item.status === "active" ? "Pause destination" : "Reactivate destination"} aria-label={item.status === "active" ? `Pause ${name}` : `Reactivate ${name}`} onClick={() => toggleStatus(item)}>{item.status === "active" ? <Trash2 size={14}/> : <Plus size={14}/>}</button>
                     </div></td>

@@ -115,6 +115,18 @@ def test_beneficiary_encryption_masking_and_reactivation(env):
     assert summary.status_code == 200
     assert summary.json()["total_allocated_minor"] == 0
     assert summary.json()["allocations"] == []
+    assert summary.json()["allocations_total"] == 0
+    assert summary.json()["limit"] == 20
+    paged = client.get(
+        f"/api/v1/beneficiaries/{created['id']}/summary?limit=5&offset=10&status=success&search=SPL-",
+        headers=headers,
+    )
+    assert paged.status_code == 200, paged.text
+    assert paged.json()["limit"] == 5 and paged.json()["offset"] == 10
+    assert paged.json()["allocations_total"] == 0 and paged.json()["allocations"] == []
+    assert client.get(
+        f"/api/v1/beneficiaries/{created['id']}/summary?status=unknown", headers=headers
+    ).status_code == 400
 
     with Session(factory.kw["bind"]) as db:
         stored = db.get(Beneficiary, uuid.UUID(created["id"]))

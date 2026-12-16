@@ -3,7 +3,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
@@ -91,39 +91,61 @@ def create_beneficiary(
 @router.get("/{beneficiary_id}/summary")
 def beneficiary_summary(
     beneficiary_id: str,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    status: str | None = Query(None, pattern="^(pending|success|failed|reversed)$"),
+    search: str | None = Query(None, max_length=100),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return a user's beneficiary details and split-allocation history."""
+    """Return beneficiary details and a searchable, paginated allocation history."""
     beneficiary = destinations_service.get_beneficiary(db, user, _parse_id(beneficiary_id))
+    base_conditions = [
+        SplitExecution.user_id == user.id,
+        ExecutionAllocation.destination_type == "beneficiary",
+        ExecutionAllocation.destination_id == beneficiary.id,
+    ]
     total_allocated = db.scalar(
         select(func.coalesce(func.sum(func.coalesce(
             ExecutionAllocation.actual_amount_minor,
             ExecutionAllocation.planned_amount_minor,
         )), 0))
         .join(SplitExecution, SplitExecution.id == ExecutionAllocation.execution_id)
-        .where(
-            SplitExecution.user_id == user.id,
-            ExecutionAllocation.destination_type == "beneficiary",
-            ExecutionAllocation.destination_id == beneficiary.id,
-            ExecutionAllocation.status == "success",
-        )
+        .where(*base_conditions, ExecutionAllocation.status == "success")
     )
+    history_conditions = list(base_conditions)
+    if status:
+        history_conditions.append(ExecutionAllocation.status == status)
+    search_term = (search or "").strip()
+    if search_term:
+        reference_term = search_term[4:] if search_term.upper().startswith("SPL-") else search_term
+        history_conditions.append(or_(
+            cast(SplitExecution.id, String).ilike(f"%{reference_term}%"),
+            SplitRule.name.ilike(f"%{search_term}%"),
+            SplitExecution.pay_cycle_key.ilike(f"%{search_term}%"),
+        ))
+    history_from = (
+        select(ExecutionAllocation.id)
+        .join(SplitExecution, SplitExecution.id == ExecutionAllocation.execution_id)
+        .outerjoin(SplitRule, SplitRule.id == ExecutionAllocation.split_rule_id)
+        .where(*history_conditions)
+    )
+    allocations_total = db.scalar(select(func.count()).select_from(history_from.subquery())) or 0
     rows = db.execute(
         select(ExecutionAllocation, SplitExecution, SplitRule.name)
         .join(SplitExecution, SplitExecution.id == ExecutionAllocation.execution_id)
         .outerjoin(SplitRule, SplitRule.id == ExecutionAllocation.split_rule_id)
-        .where(
-            SplitExecution.user_id == user.id,
-            ExecutionAllocation.destination_type == "beneficiary",
-            ExecutionAllocation.destination_id == beneficiary.id,
-        )
+        .where(*history_conditions)
         .order_by(ExecutionAllocation.created_at.desc(), ExecutionAllocation.id.desc())
-        .limit(100)
+        .offset(offset)
+        .limit(limit)
     ).all()
     return {
         "beneficiary": _public(beneficiary),
         "total_allocated_minor": int(total_allocated or 0),
+        "allocations_total": int(allocations_total),
+        "limit": limit,
+        "offset": offset,
         "allocations": [
             {
                 "id": str(allocation.id),
