@@ -94,7 +94,7 @@ export default function DestinationsOverviewPage() {
                 </div>
                 <h2>{title}</h2>
                 <p className="destinations-card-detail">{isWallet ? `${item.currency || "NGN"} wallet` : `${item.provider || "External account"} · ${item.masked_destination || "Account protected"}`}</p>
-                <div className="destinations-card-footer"><span>Added {formatDateTime(item.created_at)}</span><Link to={isWallet ? "/wallets" : "/beneficiaries"}>Manage <span aria-hidden="true">→</span></Link></div>
+                <div className="destinations-card-footer"><span>Added {formatDateTime(item.created_at)}</span><Link to={isWallet ? `/wallets/${item.id}` : "/beneficiaries"}>Manage <span aria-hidden="true">→</span></Link></div>
               </article>;
             })}
             {selectedDestinations.length === 0 ? <div className="destinations-empty"><EmptyState message={tab === "Wallets" ? "No wallets yet. Create a wallet to start saving through your split rules." : "No beneficiaries yet. Add a beneficiary to include them in your split rules."}/></div> : null}

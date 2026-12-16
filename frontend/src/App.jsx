@@ -9,6 +9,7 @@ import LandingPage from "./pages/LandingPage";
 import HelpPage from "./pages/HelpPage";
 import { BeneficiariesPage, WalletsPage } from "./pages/DestinationsPages";
 import DestinationsOverviewPage from "./pages/DestinationsOverviewPage";
+import WalletDetailPage from "./pages/WalletDetailPage";
 import KycPage from "./pages/KycPage";
 import RulesPage from "./pages/RulesPage";
 import SettingsPage from "./pages/SettingsPage";
@@ -56,6 +57,7 @@ export default function App() {
           <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/wallets" element={<WalletsPage />} />
+            <Route path="/wallets/:walletId" element={<WalletDetailPage />} />
             <Route path="/destinations" element={<DestinationsOverviewPage />} />
             <Route path="/beneficiaries" element={<BeneficiariesPage />} />
             <Route path="/rules" element={<RulesPage />} />

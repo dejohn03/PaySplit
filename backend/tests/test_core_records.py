@@ -90,8 +90,16 @@ def test_wallet_creation_creates_ledger_account(env):
     listing = client.get("/api/v1/wallets", headers=headers)
     assert listing.json()["total"] == 1
 
+    summary = client.get(f"/api/v1/wallets/{wallet['id']}/summary", headers=headers)
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["wallet"]["id"] == wallet["id"]
+    assert summary.json()["available_balance_minor"] == 0
+    assert summary.json()["total_allocated_minor"] == 0
+    assert summary.json()["allocations"] == []
+
     other_headers = _headers(factory, email="other@example.com")
     assert client.get(f"/api/v1/wallets/{wallet['id']}", headers=other_headers).status_code == 404
+    assert client.get(f"/api/v1/wallets/{wallet['id']}/summary", headers=other_headers).status_code == 404
 
 
 def test_beneficiary_encryption_masking_and_reactivation(env):

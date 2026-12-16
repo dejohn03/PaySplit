@@ -97,6 +97,7 @@ export const authApi = {
 
 export const walletsApi = {
   list: () => request("/api/v1/wallets?limit=100"),
+  summary: (id) => request(`/api/v1/wallets/${encodeURIComponent(id)}/summary`),
   create: (data) => request("/api/v1/wallets", { method: "POST", body: data }),
   update: (id, data) => request(`/api/v1/wallets/${id}`, { method: "PATCH", body: data }),
 };
