@@ -500,3 +500,11 @@ body:has(.setup-complete-viewport){overflow:hidden}
 .beneficiary-history-footer{flex-wrap:wrap}
 @media(max-width:760px){.beneficiary-history-footer{gap:8px}.beneficiary-selection-bar{flex-wrap:wrap}.beneficiary-selection-bar span{flex-basis:100%}}
 .rules-destination-filter-note{margin:0 auto 10px;padding:9px 11px;border:1px solid #dcecf7;border-radius:8px;background:#f4faff;color:#52636e;font-size:10px}.rules-destination-filter-note a{margin-left:5px;color:#1689d2;font-weight:650;text-decoration:none}
+
+/* Keep the full Add Beneficiary form usable on short screens. */
+.destinations-modal-backdrop{overflow-y:auto;overscroll-behavior:contain;padding:16px}
+.destinations-modal{box-sizing:border-box;max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.destinations-modal>textarea{box-sizing:border-box;width:100%;min-height:74px;max-height:180px;margin:0 0 13px;padding:10px 12px;border:1px solid #dce3e8;border-radius:8px;background:#fff;color:#34414b;font:inherit;font-size:12px;line-height:1.45;resize:vertical}
+.destinations-modal>input:focus,.destinations-modal>select:focus,.destinations-modal>textarea:focus{border-color:#168fe1;outline:3px solid #168fe126}
+.destinations-modal-actions{position:sticky;bottom:-23px;z-index:1;margin-right:-23px;margin-left:-23px;margin-bottom:-23px;padding:12px 23px 16px;border-top:1px solid #edf0f2;background:#fff}
+@media(max-width:520px){.destinations-modal-backdrop{align-items:start;padding:10px}.destinations-modal{max-height:calc(100dvh - 20px);padding:18px}.destinations-modal-actions{bottom:-18px;margin-right:-18px;margin-left:-18px;margin-bottom:-18px;padding:11px 18px 14px}}
