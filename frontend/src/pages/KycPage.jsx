@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { Bell, Search, Check, FileText, UserRound } from "lucide-react";
 import { ErrorBox } from "../components/common";
 import BrandLogo from "../components/BrandLogo";
@@ -19,6 +19,7 @@ const statusCopy = {
 export default function KycPage() {
   const { refreshKyc } = useOutletContext() || {};
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -83,8 +84,8 @@ export default function KycPage() {
           try {
             const submitted = await opsApi.markKycSubmitted(started.id);
             setStatus(submitted);
-            await load();
-            if (refreshKyc) refreshKyc();
+            if (refreshKyc) refreshKyc().catch(() => {});
+            navigate("/dashboard", { replace: true });
           } catch (err) {
             setError(err);
           }
