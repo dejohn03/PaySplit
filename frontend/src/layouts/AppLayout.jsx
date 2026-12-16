@@ -25,7 +25,7 @@ const NAV = [
   { to: "/dashboard", label: "Dashboard", end: true, Icon: House },
   { to: "/transactions", label: "Transactions", Icon: ArrowLeftRight },
   { to: "/wallets", label: "My Wallet", Icon: Wallet },
-  { to: "/beneficiaries", label: "Destination", Icon: UsersRound },
+  { to: "/destinations", label: "Destinations", Icon: UsersRound },
   { to: "/rules", label: "Split Rules", Icon: PieChart },
 ];
 const SECONDARY = [
