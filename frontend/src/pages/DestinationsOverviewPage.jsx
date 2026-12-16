@@ -1,56 +1,89 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowDownLeft, ArrowUpRight, Plus, Search, Wallet } from "lucide-react";
-import { EmptyState, ErrorBox, Loading, StatusBadge } from "../components/common";
-import { beneficiariesApi, opsApi, walletsApi } from "../services/api";
-import { formatDateTime, formatMoney } from "../utils/format";
+import { Link, useNavigate } from "react-router-dom";
+import { Bell, Eye, Pencil, Plus, Search, Trash2, Wallet, X } from "lucide-react";
+import BrandLogo from "../components/BrandLogo";
+import { useAuth } from "../context/AuthContext";
+import { ErrorBox, Loading, StatusBadge } from "../components/common";
+import { beneficiariesApi, walletsApi } from "../services/api";
+import { formatDateTime } from "../utils/format";
 
-const TABS = ["Wallets", "Beneficiaries"];
+const TYPES = ["Wallet", "Beneficiary"];
+const FILTERS = ["All", "Active", "Paused"];
+
+function prettyProvider(value) {
+  if (!value) return "—";
+  return String(value).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
 
 export default function DestinationsOverviewPage() {
-  const [tab, setTab] = useState("Wallets");
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState("Beneficiary");
   const [wallets, setWallets] = useState(null);
   const [beneficiaries, setBeneficiaries] = useState(null);
-  const [activity, setActivity] = useState(null);
-  const [search, setSearch] = useState("");
-  const [flow, setFlow] = useState("All activity");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [walletName, setWalletName] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("All");
   const [error, setError] = useState(null);
+  const [modal, setModal] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ name: "", beneficiary_type: "person", bank_code: "", account_number: "" });
+  const [selected, setSelected] = useState({});
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [walletData, beneficiaryData, transactionData] = await Promise.all([
-        walletsApi.list(), beneficiariesApi.list(), opsApi.transactionList({ limit: 100 }),
-      ]);
+      const [walletData, beneficiaryData] = await Promise.all([walletsApi.list(), beneficiariesApi.list()]);
       setWallets(walletData.items || []);
       setBeneficiaries(beneficiaryData.items || []);
-      setActivity(transactionData.items || []);
     } catch (err) {
       setError(err);
     }
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!modal) return undefined;
+    const onKeyDown = (event) => { if (event.key === "Escape") setModal(null); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modal]);
 
-  const selectedDestinations = tab === "Wallets" ? wallets : beneficiaries;
-  const filteredActivity = useMemo(() => (activity || []).filter((row) => {
-    const directionMatch = flow === "All activity" || (flow === "Money in" ? Number(row.amount_minor) >= 0 : Number(row.amount_minor) < 0);
-    const searchMatch = `${row.description || ""} ${row.type || ""} ${row.id || ""}`.toLowerCase().includes(search.toLowerCase());
-    return directionMatch && searchMatch;
-  }), [activity, flow, search]);
+  const list = tab === "Wallet" ? wallets : beneficiaries;
+  const rows = useMemo(() => (list || []).filter((item) => {
+    const status = item.status === "active" ? "Active" : "Paused";
+    const statusMatches = filter === "All" || filter === status;
+    const haystack = tab === "Wallet"
+      ? `${item.name || ""} ${item.currency || ""} ${item.status || ""}`
+      : `${item.display_name || ""} ${item.provider || ""} ${item.masked_destination || ""} ${item.beneficiary_type || ""} ${item.status || ""}`;
+    return statusMatches && haystack.toLowerCase().includes(query.trim().toLowerCase());
+  }), [list, filter, query, tab]);
+  const allVisibleSelected = rows.length > 0 && rows.every((item) => selected[item.id]);
 
-  async function createWallet(event) {
+  function startCreate() {
+    setForm({ name: "", beneficiary_type: "person", bank_code: "", account_number: "" });
+    setModal({ type: "create", kind: tab });
+  }
+
+  async function submitForm(event) {
     event.preventDefault();
-    if (!walletName.trim()) return;
     setSaving(true);
     setError(null);
     try {
-      await walletsApi.create({ name: walletName.trim(), currency: "NGN" });
-      setWalletName("");
-      setCreateOpen(false);
+      if (modal?.type === "create" && modal.kind === "Beneficiary") {
+        await beneficiariesApi.create({
+          display_name: form.name.trim(),
+          beneficiary_type: form.beneficiary_type,
+          provider: "hepaid",
+          payout_details: { bank_code: form.bank_code.trim(), account_number: form.account_number.trim() },
+        });
+      } else if (modal?.type === "create") {
+        await walletsApi.create({ name: form.name.trim(), currency: "NGN" });
+      } else if (modal?.kind === "Beneficiary") {
+        await beneficiariesApi.update(modal.item.id, { display_name: form.name.trim(), beneficiary_type: form.beneficiary_type });
+      } else {
+        await walletsApi.update(modal.item.id, { name: form.name.trim() });
+      }
+      setModal(null);
       await load();
     } catch (err) {
       setError(err);
@@ -59,69 +92,122 @@ export default function DestinationsOverviewPage() {
     }
   }
 
-  const ready = wallets !== null && beneficiaries !== null && activity !== null;
+  function startEdit(item) {
+    setForm({ name: item.display_name || item.name || "", beneficiary_type: item.beneficiary_type || "person", bank_code: "", account_number: "" });
+    setModal({ type: "edit", kind: tab, item });
+  }
+
+  async function toggleStatus(item) {
+    setError(null);
+    try {
+      const isWallet = tab === "Wallet";
+      if (item.status === "active") {
+        if (isWallet) await walletsApi.update(item.id, { status: "inactive" });
+        else await beneficiariesApi.deactivate(item.id);
+      } else if (isWallet) {
+        await walletsApi.update(item.id, { status: "active" });
+      } else {
+        await beneficiariesApi.update(item.id, { status: "active" });
+      }
+      await load();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  function toggleAll() {
+    const next = !allVisibleSelected;
+    setSelected((current) => ({ ...current, ...Object.fromEntries(rows.map((item) => [item.id, next])) }));
+  }
+
+  const isLoading = wallets === null || beneficiaries === null;
 
   return (
-    <div className="destinations-page">
-      <div className="destinations-heading">
+    <div className="destinations-page destinations-reference-page">
+      <header className="rules-reference-nav">
+        <Link to="/dashboard" className="rules-reference-brand" aria-label="PaySplit dashboard"><BrandLogo size="compact" tone="dark"/><span>PaySplit</span></Link>
+        <nav aria-label="Main navigation"><Link to="/dashboard">Dashboard</Link><Link to="/transactions">Transactions</Link><Link className="active" to="/destinations">Destination</Link><Link to="/rules">Split Rules</Link></nav>
+        <div className="rules-reference-tools"><button type="button" aria-label="Search destinations" onClick={() => document.querySelector(".destinations-search input")?.focus()}><Search size={15}/></button><button type="button" aria-label="Notifications" onClick={() => navigate("/settings")}><Bell size={15}/></button><Link to="/settings" className="rules-reference-user"><span>{(user?.full_name || user?.email || "A").slice(0,1).toUpperCase()}</span>{(user?.full_name || "Account").split(" ")[0]}</Link></div>
+      </header>
+      <header className="destinations-heading">
         <div>
-          <p className="destinations-eyebrow">YOUR MONEY</p>
           <h1>Destinations</h1>
-          <p className="destinations-subtitle">Manage the wallets and people connected to your split rules.</p>
+          <nav className="destinations-breadcrumb" aria-label="Breadcrumb"><Link to="/dashboard">Dashboard</Link><span>/</span><b>Destinations</b></nav>
         </div>
-        <div className="destinations-breadcrumb"><Link to="/dashboard">Dashboard</Link><span>/</span><b>Destinations</b></div>
-      </div>
+      </header>
 
       <ErrorBox error={error} />
-      <section className="destinations-toolbar" aria-label="Destination types">
-        <div className="destinations-tabs" role="tablist" aria-label="Destination type">
-          {TABS.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item} className={tab === item ? "is-active" : ""} onClick={() => setTab(item)}>{item}</button>)}
+      <section className="destinations-reference-panel">
+        <div className="destinations-toolbar" aria-label="Destination types">
+          <div className="destinations-tabs" role="tablist" aria-label="Destination type">
+            {TYPES.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item} className={tab === item ? "is-active" : ""} onClick={() => { setTab(item); setFilter("All"); setSelected({}); }}>{item}</button>)}
+          </div>
+          <button type="button" className="destinations-create" onClick={startCreate}><Plus size={15}/>{tab === "Wallet" ? "Create wallet" : "Add beneficiary"}</button>
         </div>
-        {tab === "Wallets" ? <button type="button" className="destinations-create" onClick={() => setCreateOpen(true)}><Plus size={16}/>Create wallet</button> : <Link className="destinations-create" to="/beneficiaries"><Plus size={16}/>Add beneficiary</Link>}
-      </section>
 
-      {!ready ? <Loading message="Loading your destinations…" /> : (
-        <>
-          <section className="destinations-cards" aria-label={tab}>
-            {(selectedDestinations || []).slice(0, 6).map((item, index) => {
-              const isWallet = tab === "Wallets";
-              const title = isWallet ? item.name : item.display_name;
-              return <article className={`destinations-card tone-${index % 3}`} key={item.id}>
-                <div className="destinations-card-top">
-                  <span className="destinations-card-icon">{isWallet ? <Wallet size={18}/> : <ArrowUpRight size={18}/>}</span>
-                  <span className="destinations-card-kind">{isWallet ? "Wallet" : (item.beneficiary_type || "Beneficiary")}</span>
-                  <StatusBadge status={item.status}/>
-                </div>
-                <h2>{title}</h2>
-                <p className="destinations-card-detail">{isWallet ? `${item.currency || "NGN"} wallet` : `${item.provider || "External account"} · ${item.masked_destination || "Account protected"}`}</p>
-                <div className="destinations-card-footer"><span>Added {formatDateTime(item.created_at)}</span><Link to={isWallet ? `/wallets/${item.id}` : "/beneficiaries"}>Manage <span aria-hidden="true">→</span></Link></div>
-              </article>;
-            })}
-            {selectedDestinations.length === 0 ? <div className="destinations-empty"><EmptyState message={tab === "Wallets" ? "No wallets yet. Create a wallet to start saving through your split rules." : "No beneficiaries yet. Add a beneficiary to include them in your split rules."}/></div> : null}
-          </section>
-
-          <section className="destinations-activity">
-            <div className="destinations-activity-head">
-              <div><h2>{tab === "Wallets" ? "All wallet activity" : "All destination activity"}</h2><p>Recent transactions recorded on your account.</p></div>
-              <div className="destinations-activity-tools">
-                <label className="destinations-search"><Search size={16}/><input aria-label="Search activity" placeholder="Search activity" value={search} onChange={(event) => setSearch(event.target.value)}/></label>
-                <select aria-label="Filter transaction direction" value={flow} onChange={(event) => setFlow(event.target.value)}><option>All activity</option><option>Money in</option><option>Money out</option></select>
+        <section className="destinations-activity" aria-label={`${tab} list`}>
+          <div className="destinations-activity-head">
+            <h2>All {tab}</h2>
+            <div className="destinations-activity-tools">
+              <label className="destinations-search"><Search size={15}/><input aria-label={`Search ${tab.toLowerCase()}s`} placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)}/></label>
+              <div className="destinations-status-filters" role="group" aria-label="Filter by status">
+                {FILTERS.map((item) => <button type="button" key={item} className={filter === item ? "is-active" : ""} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}
               </div>
             </div>
-            {filteredActivity.length === 0 ? <div className="destinations-activity-empty"><EmptyState message="No matching activity yet."/></div> : <div className="destinations-table-scroll"><table className="destinations-table"><thead><tr><th>Reference</th><th>Activity</th><th>Type</th><th>Date</th><th>Status</th><th className="amount-cell">Amount</th></tr></thead><tbody>
-              {filteredActivity.slice(0, 20).map((row) => <tr key={row.id}><td className="destination-reference">{String(row.id).slice(0, 8).toUpperCase()}</td><td><span className={`destination-activity-icon ${Number(row.amount_minor) >= 0 ? "money-in" : "money-out"}`}>{Number(row.amount_minor) >= 0 ? <ArrowDownLeft size={15}/> : <ArrowUpRight size={15}/>}</span>{row.description || "Account transaction"}</td><td><span className="destination-type-pill">{row.type || "Transaction"}</span></td><td>{formatDateTime(row.created_at)}</td><td><StatusBadge status={row.status}/></td><td className={`amount-cell ${Number(row.amount_minor) >= 0 ? "money-in-text" : "money-out-text"}`}>{formatMoney(row.amount_minor, row.currency || "NGN")}</td></tr>)}
-            </tbody></table></div>}
-            <footer className="destinations-activity-footer">Showing {Math.min(filteredActivity.length, 20)} of {filteredActivity.length} matching transactions<Link to="/transactions">View all transactions <span aria-hidden="true">→</span></Link></footer>
-          </section>
-        </>
-      )}
+          </div>
 
-      {createOpen ? <div className="destinations-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCreateOpen(false); }}><form className="destinations-modal" onSubmit={createWallet}>
-        <div className="destinations-modal-head"><div><p className="destinations-eyebrow">NEW DESTINATION</p><h2>Create a wallet</h2></div><button type="button" aria-label="Close" onClick={() => setCreateOpen(false)}>×</button></div>
-        <label htmlFor="destination-wallet-name">Wallet name</label><input id="destination-wallet-name" autoFocus required maxLength={120} value={walletName} onChange={(event) => setWalletName(event.target.value)} placeholder="e.g. Emergency fund"/>
-        <p>Your wallet will be available to select when setting up split rules.</p>
-        <div className="destinations-modal-actions"><button type="button" className="destinations-cancel" onClick={() => setCreateOpen(false)}>Cancel</button><button className="destinations-create" type="submit" disabled={saving}>{saving ? "Creating…" : "Create wallet"}</button></div>
-      </form></div> : null}
+          {isLoading ? <Loading message="Loading your destinations…"/> : rows.length === 0 ? (
+            <div className="destinations-reference-empty">{query || filter !== "All" ? "No destinations match these filters." : tab === "Wallet" ? "No wallets yet. Create one to start saving through your split rules." : "No beneficiaries yet. Add a beneficiary to include them in your split rules."}</div>
+          ) : (
+            <div className="destinations-table-scroll">
+              <table className="destinations-table destinations-reference-table">
+                <thead><tr>
+                  <th className="dest-select-cell"><input type="checkbox" aria-label="Select all visible destinations" checked={allVisibleSelected} onChange={toggleAll}/></th>
+                  <th>{tab === "Wallet" ? "Wallet name" : "Recipient / Entity"}</th>
+                  <th>{tab === "Wallet" ? "Currency" : "Bank / Provider"}</th>
+                  <th>{tab === "Wallet" ? "Status" : "Account number"}</th>
+                  <th>Category</th><th>Next split</th><th className="dest-action-cell">Action</th>
+                </tr></thead>
+                <tbody>{rows.map((item) => {
+                  const name = tab === "Wallet" ? item.name : item.display_name;
+                  const provider = tab === "Wallet" ? (item.currency || "NGN") : prettyProvider(item.provider);
+                  return <tr key={item.id}>
+                    <td className="dest-select-cell"><input type="checkbox" aria-label={`Select ${name}`} checked={Boolean(selected[item.id])} onChange={(event) => setSelected((current) => ({ ...current, [item.id]: event.target.checked }))}/></td>
+                    <td className="destination-name-cell">{tab === "Wallet" ? <><span className="destination-row-icon"><Wallet size={14}/></span>{name}</> : name}</td>
+                    <td>{provider}</td>
+                    <td>{tab === "Wallet" ? <StatusBadge status={item.status}/> : <span className="masked-account">{item.masked_destination || "Protected"}</span>}</td>
+                    <td><span className="destination-category">{tab === "Wallet" ? "Wallet" : prettyProvider(item.beneficiary_type)}</span></td>
+                    <td className="destination-next-split">—</td>
+                    <td className="dest-action-cell"><div className="destination-row-actions">
+                      {tab === "Wallet" ? <Link to={`/wallets/${item.id}`} title="View wallet" aria-label={`View ${name}`}><Eye size={15}/></Link> : <button type="button" title="View details" aria-label={`View ${name}`} onClick={() => setModal({ type: "view", kind: tab, item })}><Eye size={15}/></button>}
+                      <button type="button" title="Edit name and category" aria-label={`Edit ${name}`} onClick={() => startEdit(item)}><Pencil size={14}/></button>
+                      <button type="button" className={item.status === "active" ? "is-danger" : "is-reactivate"} title={item.status === "active" ? "Pause destination" : "Reactivate destination"} aria-label={item.status === "active" ? `Pause ${name}` : `Reactivate ${name}`} onClick={() => toggleStatus(item)}>{item.status === "active" ? <Trash2 size={14}/> : <Plus size={14}/>}</button>
+                    </div></td>
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div>
+          )}
+          <footer className="destinations-activity-footer"><span>Showing {rows.length} of {list?.length || 0} {tab.toLowerCase()} {list?.length === 1 ? "entry" : "entries"}</span></footer>
+        </section>
+      </section>
+
+      {modal ? <div className="destinations-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(null); }}>
+        {modal.type === "view" ? <section className="destinations-modal destinations-detail-modal" role="dialog" aria-modal="true" aria-labelledby="destination-detail-title">
+          <div className="destinations-modal-head"><div><p className="destinations-eyebrow">DESTINATION DETAILS</p><h2 id="destination-detail-title">{modal.item.display_name}</h2></div><button type="button" aria-label="Close" onClick={() => setModal(null)}><X size={18}/></button></div>
+          <dl className="destination-detail-list"><div><dt>Type</dt><dd>{prettyProvider(modal.item.beneficiary_type)}</dd></div><div><dt>Bank / provider</dt><dd>{prettyProvider(modal.item.provider)}</dd></div><div><dt>Account number</dt><dd>{modal.item.masked_destination || "Protected"}</dd></div><div><dt>Status</dt><dd><StatusBadge status={modal.item.status}/></dd></div><div><dt>Added</dt><dd>{formatDateTime(modal.item.created_at)}</dd></div></dl>
+          <p className="destination-security-note">Payout details stay protected. Only the masked account reference is shown here.</p>
+          <div className="destinations-modal-actions"><button type="button" className="destinations-create" onClick={() => setModal(null)}>Done</button></div>
+        </section> : <form className="destinations-modal" onSubmit={submitForm}>
+          <div className="destinations-modal-head"><div><p className="destinations-eyebrow">{modal.type === "create" ? "NEW DESTINATION" : "UPDATE DESTINATION"}</p><h2>{modal.type === "create" ? (modal.kind === "Wallet" ? "Create a wallet" : "Add beneficiary") : "Edit destination"}</h2></div><button type="button" aria-label="Close" onClick={() => setModal(null)}><X size={18}/></button></div>
+          <label htmlFor="destination-name">{modal.kind === "Wallet" ? "Wallet name" : "Recipient name"}</label><input id="destination-name" autoFocus required maxLength={120} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder={modal.kind === "Wallet" ? "e.g. Emergency fund" : "e.g. Alex Johnson"}/>
+          {modal.kind === "Beneficiary" ? <>
+            <label htmlFor="destination-category">Category</label><select id="destination-category" value={form.beneficiary_type} onChange={(event) => setForm((current) => ({ ...current, beneficiary_type: event.target.value }))}><option value="person">Person</option><option value="business">Business</option></select>
+            {modal.type === "create" ? <><label htmlFor="destination-bank-code">Bank code</label><input id="destination-bank-code" required value={form.bank_code} onChange={(event) => setForm((current) => ({ ...current, bank_code: event.target.value }))} placeholder="Bank code"/><label htmlFor="destination-account-number">Account number</label><input id="destination-account-number" required inputMode="numeric" autoComplete="off" value={form.account_number} onChange={(event) => setForm((current) => ({ ...current, account_number: event.target.value.replace(/\D/g, "").slice(0, 20) }))} placeholder="Enter account number"/></> : <p>Bank and payout details remain encrypted and are not editable from this screen.</p>}
+          </> : modal.type === "create" ? <p>Your wallet will be available to select when setting up split rules.</p> : null}
+          <div className="destinations-modal-actions"><button type="button" className="destinations-cancel" onClick={() => setModal(null)}>Cancel</button><button className="destinations-create" type="submit" disabled={saving}>{saving ? "Saving…" : modal.type === "create" ? (modal.kind === "Wallet" ? "Create wallet" : "Add beneficiary") : "Save changes"}</button></div>
+        </form>}
+      </div> : null}
     </div>
   );
 }
