@@ -50,6 +50,8 @@ class BeneficiaryPublic(BaseModel):
     display_name: str
     beneficiary_type: str
     provider: str
+    bank_name: str | None = None
+    bank_code: str | None = None
     masked_destination: str
     status: str
     created_at: datetime

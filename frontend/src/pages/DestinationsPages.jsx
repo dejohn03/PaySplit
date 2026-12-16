@@ -4,7 +4,7 @@ import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Bell, ChevronLeft, Chevro
 
 import { EmptyState, ErrorBox, Field, Loading, PageHeader, StatusBadge } from "../components/common";
 import BrandLogo from "../components/BrandLogo";
-import { beneficiariesApi, walletsApi } from "../services/api";
+import { beneficiariesApi, paymentsApi, walletsApi } from "../services/api";
 
 const PREVIEW_WALLETS = [
   { id: "trip", name: "Dec Trip Fund", category: "Vacation", balance: "₦220,000", target: "₦50,000", progress: 30, accent: "green" },
@@ -150,8 +150,11 @@ export function BeneficiariesPage() {
   const isReferencePreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("destinationsPreview") === "1";
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
+  const [banks, setBanks] = useState([]);
+  const [banksLoading, setBanksLoading] = useState(true);
+  const [banksError, setBanksError] = useState(null);
   const [form, setForm] = useState({
-    display_name: "", beneficiary_type: "person", provider: "hepaid", bank_code: "", account_number: "",
+    display_name: "", beneficiary_type: "person", provider: "hepaid", bank_name: "", bank_code: "", account_number: "",
   });
 
   const load = useCallback(async () => {
@@ -169,6 +172,13 @@ export function BeneficiariesPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (isReferencePreview) return undefined;
+    let cancelled = false;
+    paymentsApi.banks().then((response) => { if (!cancelled) setBanks(response.items || []); }).catch((err) => { if (!cancelled) setBanksError(err?.message || "Bank directory could not be loaded."); }).finally(() => { if (!cancelled) setBanksLoading(false); });
+    return () => { cancelled = true; };
+  }, [isReferencePreview]);
+
   async function onCreate(event) {
     event.preventDefault();
     setError(null);
@@ -177,9 +187,9 @@ export function BeneficiariesPage() {
         display_name: form.display_name,
         beneficiary_type: form.beneficiary_type,
         provider: form.provider,
-        payout_details: { bank_code: form.bank_code, account_number: form.account_number },
+        payout_details: { bank_name: form.bank_name, bank_code: form.bank_code, account_number: form.account_number },
       });
-      setForm({ display_name: "", beneficiary_type: "person", provider: "hepaid", bank_code: "", account_number: "" });
+      setForm({ display_name: "", beneficiary_type: "person", provider: "hepaid", bank_name: "", bank_code: "", account_number: "" });
       await load();
     } catch (err) {
       setError(err);
@@ -216,13 +226,14 @@ export function BeneficiariesPage() {
             <option value="business">Business</option>
           </select>
         </Field>
-        <Field label="Bank code">
-          <input className="input" required value={form.bank_code} onChange={(e) => setForm({ ...form, bank_code: e.target.value })} placeholder="e.g. 058" />
+        <Field label="Bank name">
+          {banksLoading ? <select className="input" disabled><option>Loading banks…</option></select> : banks.length ? <select className="input" required value={form.bank_code} onChange={(e) => { const bank = banks.find((item) => item.code === e.target.value); setForm((current) => ({ ...current, bank_code: e.target.value, bank_name: bank?.name || "" })); }}><option value="">Choose a bank</option>{banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}</select> : <input className="input" required value={form.bank_name} onChange={(e) => setForm((current) => ({ ...current, bank_name: e.target.value }))} placeholder="e.g. Zenith Bank PLC" />}
         </Field>
-        <Field label="Account number">
-          <input className="input" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} inputMode="numeric" />
+        {!banksLoading && banks.length === 0 ? <Field label="Bank code"><input className="input" required value={form.bank_code} onChange={(e) => setForm((current) => ({ ...current, bank_code: e.target.value }))} placeholder="e.g. 058" />{banksError ? <small className="text-neutral-500">Bank list unavailable; enter the bank code manually.</small> : null}</Field> : null}
+        <Field label="Account number (10 digits)">
+          <input className="input" required minLength={10} maxLength={10} pattern="[0-9]{10}" value={form.account_number} onChange={(e) => setForm((current) => ({ ...current, account_number: e.target.value.replace(/\D/g, "").slice(0, 10) }))} inputMode="numeric" autoComplete="off" />
         </Field>
-        <button className="btn-primary md:col-span-2">Add beneficiary</button>
+        <button className="btn-primary md:col-span-2" disabled={banksLoading}>Add beneficiary</button>
       </form>
       {!items ? <Loading /> : items.length === 0 ? <EmptyState message="No beneficiaries yet — add your first recipient above." /> : (
         <ul className="space-y-3">

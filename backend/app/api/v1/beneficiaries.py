@@ -11,7 +11,7 @@ from app.database import get_db
 from app.models import Beneficiary, User
 from app.schemas.core import BeneficiaryCreate, BeneficiaryList, BeneficiaryPublic, BeneficiaryUpdate
 from app.security.dependencies import get_current_user
-from app.security.encryption import masked_destination
+from app.security.encryption import decrypt_details, masked_destination
 from app.services import destinations_service
 from app.services.pagination import paginate
 
@@ -19,12 +19,23 @@ router = APIRouter(prefix="/beneficiaries", tags=["beneficiaries"])
 
 
 def _public(beneficiary: Beneficiary) -> BeneficiaryPublic:
+    bank_name = None
+    bank_code = None
+    if beneficiary.protected_destination_reference:
+        try:
+            payout_details = decrypt_details(beneficiary.protected_destination_reference)
+            bank_name = payout_details.get("bank_name")
+            bank_code = payout_details.get("bank_code")
+        except ValueError:
+            pass
     return BeneficiaryPublic(
         id=beneficiary.id,
         user_id=beneficiary.user_id,
         display_name=beneficiary.display_name,
         beneficiary_type=beneficiary.beneficiary_type,
         provider=beneficiary.provider,
+        bank_name=bank_name,
+        bank_code=bank_code,
         masked_destination=masked_destination(beneficiary.protected_destination_reference),
         status=beneficiary.status,
         created_at=beneficiary.created_at,

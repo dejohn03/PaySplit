@@ -68,7 +68,7 @@ def _beneficiary(client, headers, name="Mother") -> dict:
             "display_name": name,
             "beneficiary_type": "person",
             "provider": "hepaid",
-            "payout_details": {"bank_code": "058", "account_number": "0123456789"},
+            "payout_details": {"bank_name": "Zenith Bank PLC", "bank_code": "058", "account_number": "0123456789"},
         },
     )
     assert response.status_code == 201, response.text
@@ -107,6 +107,7 @@ def test_beneficiary_encryption_masking_and_reactivation(env):
     headers = _headers(factory)
     created = _beneficiary(client, headers)
     assert created["masked_destination"] == "••••6789"
+    assert created["bank_name"] == "Zenith Bank PLC"
     assert "0123456789" not in str(created)
 
     with Session(factory.kw["bind"]) as db:
