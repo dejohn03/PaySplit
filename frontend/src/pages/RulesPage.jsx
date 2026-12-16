@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowDownUp, ChevronRight, Pencil, Plus, Search, SlidersHorizontal, ToggleLeft, ToggleRight, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowDownUp, Bell, ChevronRight, Pencil, Plus, Search, SlidersHorizontal, ToggleLeft, ToggleRight, X } from "lucide-react";
+import BrandLogo from "../components/BrandLogo";
+import { useAuth } from "../context/AuthContext";
 
 import { EmptyState, ErrorBox, Loading, StatusBadge } from "../components/common";
 import { beneficiariesApi, opsApi, rulesApi, walletsApi } from "../services/api";
@@ -16,6 +18,8 @@ function displayRuleValue(rule) {
 }
 
 export default function RulesPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [rules, setRules] = useState([]);
   const [wallets, setWallets] = useState([]);
   const [beneficiaries, setBeneficiaries] = useState([]);
@@ -119,7 +123,12 @@ export default function RulesPage() {
   if (busy && !summary) return <div className="rules-overview"><Loading message="Loading split rules…"/></div>;
 
   return <div className="rules-overview">
-    <div className="rules-page-heading"><div><p className="rules-eyebrow">YOUR MONEY</p><h1>Split Rules</h1><div className="rules-breadcrumb"><Link to="/dashboard">Dashboard</Link><span>/</span><b>Split Rules</b></div></div><button type="button" className="rules-add-button" onClick={openCreate}><Plus size={16}/>Add new rule</button></div>
+    <header className="rules-reference-nav">
+      <Link to="/dashboard" className="rules-reference-brand" aria-label="PaySplit dashboard"><BrandLogo size="compact" tone="dark"/><span>PaySplit</span></Link>
+      <nav aria-label="Main navigation"><Link to="/dashboard">Dashboard</Link><Link to="/transactions">Transactions</Link><Link to="/destinations">Destination</Link><Link className="active" to="/rules">Split Rules</Link></nav>
+      <div className="rules-reference-tools"><button type="button" aria-label="Search rules" onClick={() => document.querySelector(".rules-search input")?.focus()}><Search size={15}/></button><button type="button" aria-label="Notifications" onClick={() => navigate("/settings")}><Bell size={15}/></button><Link to="/settings" className="rules-reference-user"><span>{(user?.full_name || user?.email || "A").slice(0,1).toUpperCase()}</span>{(user?.full_name || "Account").split(" ")[0]}</Link></div>
+    </header>
+    <div className="rules-page-heading"><div><p className="rules-eyebrow">YOUR MONEY</p><h1>Split Rules</h1><div className="rules-breadcrumb"><Link to="/dashboard">Dashboard</Link><span>/</span><b>Split Rules</b></div></div><button type="button" className="rules-add-button" onClick={openCreate}><Plus size={16}/>Add New Rule</button></div>
     <ErrorBox error={error}/>
 
     <section className="rules-summary-card">
@@ -129,7 +138,7 @@ export default function RulesPage() {
     </section>
 
     <section className="rules-table-card">
-      <header className="rules-table-heading"><div><h2>All split rules</h2><p>Rules are applied in priority order on each eligible income event.</p></div><div className="rules-table-tools"><label className="rules-search"><Search size={15}/><input aria-label="Search split rules" placeholder="Search rules" value={search} onChange={(event) => setSearch(event.target.value)}/></label><div className="rules-filter-tabs" role="group" aria-label="Filter rules">{["All", "Active", "Paused"].map((value) => <button key={value} type="button" className={filter === value || (filter === "Paused" && value === "Paused") ? (filter === value ? "active" : "") : ""} onClick={() => setFilter(value === "Paused" ? "Paused" : value)}>{value}</button>)}</div></div></header>
+      <header className="rules-table-heading"><div><h2>All Salary Rules</h2><p>Rules are applied in priority order on each eligible income event.</p></div><div className="rules-table-tools"><label className="rules-search"><Search size={15}/><input aria-label="Search split rules" placeholder="Search rules" value={search} onChange={(event) => setSearch(event.target.value)}/></label><div className="rules-filter-tabs" role="group" aria-label="Filter rules">{["All", "Active", "Paused"].map((value) => <button key={value} type="button" className={filter === value || (filter === "Paused" && value === "Paused") ? (filter === value ? "active" : "") : ""} onClick={() => setFilter(value === "Paused" ? "Paused" : value)}>{value}</button>)}</div></div></header>
       {!rules.length ? <div className="rules-table-empty"><EmptyState message="No split rules yet. Add a rule to automatically allocate future income."/><button type="button" className="rules-add-button" onClick={openCreate}><Plus size={15}/>Add your first rule</button></div> : shownRules.length === 0 ? <div className="rules-table-empty"><EmptyState message="No rules match your search or filter."/></div> : <div className="rules-table-scroll"><table className="rules-table"><thead><tr><th>Rule name</th><th>Destination</th><th>Allocation method</th><th>Set on</th><th>Most recent amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{shownRules.map((rule) => <tr key={rule.id}><td><strong className="rules-name">{rule.name}</strong><small className="rules-priority">Priority {rule.priority}</small></td><td><span className={`rules-destination-icon ${rule.destination_type}`} aria-hidden="true">{rule.destination_type === "wallet" ? "W" : "↗"}</span>{destinationName(rule)}<small className="rules-destination-type">{rule.destination_type}</small></td><td><span className="rules-method-pill">{rule.allocation_type === "percentage" ? "Percentage" : "Fixed"}</span>{displayRuleValue(rule)}</td><td>{formatDate(String(rule.created_at || "").slice(0,10))}</td><td className="rules-table-amount">{allocatedByRule.has(rule.id) ? formatMoney(allocatedByRule.get(rule.id), summary?.currency) : "—"}</td><td><StatusBadge status={rule.is_active ? "active" : "inactive"}/></td><td><div className="rules-row-actions"><button type="button" aria-label={`Edit ${rule.name}`} title="Edit rule" onClick={() => openEdit(rule)}><Pencil size={14}/></button><button type="button" aria-label={rule.is_active ? `Pause ${rule.name}` : `Activate ${rule.name}`} title={rule.is_active ? "Pause rule" : "Activate rule"} onClick={() => toggle(rule)}>{rule.is_active ? <ToggleRight size={17}/> : <ToggleLeft size={17}/>}</button></div></td></tr>)}</tbody></table></div>}
       {rules.length > 0 ? <footer className="rules-table-footer">Showing {shownRules.length} of {rules.length} rules<Link to="/transactions">View transactions <ChevronRight size={14}/></Link></footer> : null}
     </section>

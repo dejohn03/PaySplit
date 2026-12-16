@@ -70,6 +70,7 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isKycRoute = location.pathname === "/verify-identity";
+  const isRulesScreen = location.pathname === "/rules";
   const setupParams = new URLSearchParams(location.search);
   const isSetupRoute = location.pathname === "/dashboard" && (setupParams.get("setup-checklist") === "1" || setupParams.get("setup-dashboard") === "1");
   const isTransactionsReference = import.meta.env.DEV && location.pathname === "/transactions" && setupParams.get("transactionsPreview") === "1";
@@ -115,7 +116,7 @@ export default function AppLayout() {
 
   return (
     <div className="ps-shell">
-      {!isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference && <aside className="ps-sidebar">
+      {!isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference && !isRulesScreen && <aside className="ps-sidebar">
         <Brand />
         <div className="ps-nav-caption">YOUR MONEY</div>
         <nav className="ps-nav" aria-label="Primary"><NavItems items={NAV} /></nav>
@@ -136,8 +137,8 @@ export default function AppLayout() {
         </div>
       </aside>}
 
-      <div className={`ps-workspace${isKycRoute ? " ps-workspace-kyc" : isSetupRoute ? " ps-workspace-setup" : isTransactionsReference ? " ps-workspace-transactions-reference" : isDestinationsReference ? " ps-workspace-destinations-reference" : ""}`}>
-        {!isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference && <header className="ps-topbar">
+      <div className={`ps-workspace${isRulesScreen ? " ps-workspace-rules-screen" : isKycRoute ? " ps-workspace-kyc" : isSetupRoute ? " ps-workspace-setup" : isTransactionsReference ? " ps-workspace-transactions-reference" : isDestinationsReference ? " ps-workspace-destinations-reference" : ""}`}>
+        {!isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference && !isRulesScreen && <header className="ps-topbar">
           <button className="ps-mobile-brand" type="button" onClick={() => setMobileOpen((v) => !v)} aria-expanded={mobileOpen} aria-label="Open navigation"><BrandLogo size="app" tone="light"/></button>
           <div className="ps-breadcrumb">My account <span>/</span> <b>Personal</b></div>
           <div className="ps-topbar-actions">
@@ -167,11 +168,11 @@ export default function AppLayout() {
             <div className="ps-logout-confirm-actions"><button type="button" onClick={() => setShowLogoutConfirm(false)}>Cancel</button><button type="button" onClick={onLogout}>Sign out</button></div>
           </section>
         </> : null}
-        {mobileOpen && !isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference ? <div className="ps-mobile-menu"><nav className="ps-nav" aria-label="Mobile menu"><NavItems items={[...NAV, ...SECONDARY]} /></nav>{kycStatus ? <div className="ps-mobile-kyc">Identity status <StatusBadge status={kycStatus} /></div> : null}</div> : null}
+        {mobileOpen && !isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference && !isRulesScreen ? <div className="ps-mobile-menu"><nav className="ps-nav" aria-label="Mobile menu"><NavItems items={[...NAV, ...SECONDARY]} /></nav>{kycStatus ? <div className="ps-mobile-kyc">Identity status <StatusBadge status={kycStatus} /></div> : null}</div> : null}
         <main className="ps-main"><Outlet context={{ refreshKyc: () => opsApi.kycStatus().then((d) => setKycStatus(d.status)) }} /></main>
       </div>
 
-      {!isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference && <nav className="ps-bottom-nav" aria-label="Primary mobile navigation"><NavItems items={[NAV[0], NAV[1], NAV[3], NAV[4]]} mobile /></nav>}
+      {!isKycRoute && !isSetupRoute && !isTransactionsReference && !isDestinationsReference && !isRulesScreen && <nav className="ps-bottom-nav" aria-label="Primary mobile navigation"><NavItems items={[NAV[0], NAV[1], NAV[3], NAV[4]]} mobile /></nav>}
     </div>
   );
 }
