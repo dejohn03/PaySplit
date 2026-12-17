@@ -219,8 +219,9 @@ export default function DestinationsOverviewPage() {
           <dl className="destination-detail-list"><div><dt>Type</dt><dd>{prettyProvider(modal.item.beneficiary_type)}</dd></div><div><dt>Bank name</dt><dd>{bankNameFor(modal.item)}</dd></div><div><dt>Account number</dt><dd>{modal.item.masked_destination || "Protected"}</dd></div><div><dt>Category</dt><dd>{modal.item.category || prettyProvider(modal.item.beneficiary_type)}</dd></div><div><dt>Narration</dt><dd>{modal.item.narration || "No note added"}</dd></div><div><dt>Status</dt><dd><StatusBadge status={modal.item.status}/></dd></div><div><dt>Added</dt><dd>{formatDateTime(modal.item.created_at)}</dd></div></dl>
           <p className="destination-security-note">Payout details stay protected. Only the masked account reference is shown here.</p>
           <div className="destinations-modal-actions"><button type="button" className="destinations-create" onClick={() => setModal(null)}>Done</button></div>
-        </section> : <form className="destinations-modal" onSubmit={submitForm}>
+        </section> : <form className="destinations-modal destinations-modal-form" onSubmit={submitForm}>
           <div className="destinations-modal-head"><div><p className="destinations-eyebrow">{modal.type === "create" ? "NEW DESTINATION" : "UPDATE DESTINATION"}</p><h2>{modal.type === "create" ? (modal.kind === "Wallet" ? "Create a wallet" : "Add beneficiary") : "Edit destination"}</h2></div><button type="button" aria-label="Close" onClick={() => setModal(null)}><X size={18}/></button></div>
+          <div className="destinations-modal-content">
           <label htmlFor="destination-name">{modal.kind === "Wallet" ? "Wallet name" : "Recipient name"}</label><input id="destination-name" autoFocus required maxLength={120} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder={modal.kind === "Wallet" ? "e.g. Emergency fund" : "e.g. Alex Johnson"}/>
           {modal.kind === "Beneficiary" ? <>
             <label htmlFor="destination-recipient-type">Recipient type</label><select id="destination-recipient-type" value={form.beneficiary_type} onChange={(event) => setForm((current) => ({ ...current, beneficiary_type: event.target.value }))}><option value="person">Person</option><option value="business">Business</option></select>
@@ -236,6 +237,7 @@ export default function DestinationsOverviewPage() {
               <label htmlFor="destination-account-number">Account number (10 digits)</label><input id="destination-account-number" required minLength={10} maxLength={10} pattern="[0-9]{10}" inputMode="numeric" autoComplete="off" value={form.account_number} onChange={(event) => setForm((current) => ({ ...current, account_number: event.target.value.replace(/\D/g, "").slice(0, 10) }))} placeholder="Enter account number"/>
             </> : <p>Bank and payout details remain encrypted and are not editable from this screen.</p>}
           </> : modal.type === "create" ? <p>Your wallet will be available to select when setting up split rules.</p> : null}
+          </div>
           <div className="destinations-modal-actions"><button type="button" className="destinations-cancel" onClick={() => setModal(null)}>Cancel</button><button className="destinations-create" type="submit" disabled={saving || (modal.type === "create" && modal.kind === "Beneficiary" && banksLoading)}>{saving ? "Saving…" : modal.type === "create" ? (modal.kind === "Wallet" ? "Create wallet" : "Add beneficiary") : "Save changes"}</button></div>
         </form>}
       </div> : null}

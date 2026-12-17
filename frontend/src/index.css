@@ -514,3 +514,17 @@ body:has(.setup-complete-viewport){overflow:hidden}
 .destinations-modal{flex:0 0 auto;max-height:none;overflow:visible;margin:16px 0;scrollbar-gutter:auto}
 .destinations-modal-actions{position:static;bottom:auto;margin:22px 0 0;padding:0;border-top:0;background:transparent}
 @media(max-width:520px){.destinations-modal-backdrop{align-items:flex-start;padding:10px}.destinations-modal{max-height:none;margin:10px 0;overflow:visible}.destinations-modal-actions{position:static;bottom:auto;margin:20px 0 0;padding:0;border:0;background:transparent}}
+
+/* Keep the overlay fixed and centered; scroll only the beneficiary form fields. */
+.destinations-modal-backdrop{display:grid;place-items:center;overflow:hidden;padding:16px}
+.destinations-modal-form{display:flex;flex-direction:column;box-sizing:border-box;max-height:calc(100dvh - 32px);overflow:hidden;margin:0;scrollbar-gutter:auto}
+.destinations-modal-head{flex:0 0 auto}
+.destinations-modal-content{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 4px 0;scrollbar-gutter:stable;touch-action:pan-y}
+.destinations-modal-content>label{display:block;margin-bottom:7px;color:#52606b;font-size:12px;font-weight:600}
+.destinations-modal-content>input,.destinations-modal-content>select{box-sizing:border-box;width:100%;margin:0 0 13px;padding:10px 12px;border:1px solid #dce3e8;border-radius:8px;background:#fff;color:#34414b;font:inherit;font-size:12px}
+.destinations-modal-content>textarea{box-sizing:border-box;width:100%;min-height:74px;max-height:180px;margin:0 0 13px;padding:10px 12px;border:1px solid #dce3e8;border-radius:8px;background:#fff;color:#34414b;font:inherit;font-size:12px;line-height:1.45;resize:vertical}
+.destinations-modal-content>input:focus,.destinations-modal-content>select:focus,.destinations-modal-content>textarea:focus{border-color:#168fe1;outline:3px solid #168fe126}
+.destinations-modal-content>p{color:#7c8790;font-size:11px;line-height:1.5}
+.destinations-modal-form .destinations-modal-actions{flex:0 0 auto;position:static;bottom:auto;z-index:auto;margin:12px 0 0;padding:12px 0 0;border-top:1px solid #edf0f2;background:#fff}
+.destinations-modal-form .destinations-modal-actions button{min-height:36px}
+@media(max-width:520px){.destinations-modal-backdrop{align-items:center;padding:10px}.destinations-modal-form{max-height:calc(100dvh - 20px);margin:0;padding:18px}.destinations-modal-content{padding-right:4px}.destinations-modal-form .destinations-modal-actions{position:static;margin:10px 0 0;padding:10px 0 0;border-top:1px solid #edf0f2}}
