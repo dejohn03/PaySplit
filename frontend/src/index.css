@@ -508,3 +508,9 @@ body:has(.setup-complete-viewport){overflow:hidden}
 .destinations-modal>input:focus,.destinations-modal>select:focus,.destinations-modal>textarea:focus{border-color:#168fe1;outline:3px solid #168fe126}
 .destinations-modal-actions{position:sticky;bottom:-23px;z-index:1;margin-right:-23px;margin-left:-23px;margin-bottom:-23px;padding:12px 23px 16px;border-top:1px solid #edf0f2;background:#fff}
 @media(max-width:520px){.destinations-modal-backdrop{align-items:start;padding:10px}.destinations-modal{max-height:calc(100dvh - 20px);padding:18px}.destinations-modal-actions{bottom:-18px;margin-right:-18px;margin-left:-18px;margin-bottom:-18px;padding:11px 18px 14px}}
+
+/* Scroll oversized destination forms in the overlay itself, not a centered grid item. */
+.destinations-modal-backdrop{display:flex;align-items:flex-start;justify-content:center;overflow-x:hidden;overflow-y:auto;place-items:initial}
+.destinations-modal{flex:0 0 auto;max-height:none;overflow:visible;margin:16px 0;scrollbar-gutter:auto}
+.destinations-modal-actions{position:static;bottom:auto;margin:22px 0 0;padding:0;border-top:0;background:transparent}
+@media(max-width:520px){.destinations-modal-backdrop{align-items:flex-start;padding:10px}.destinations-modal{max-height:none;margin:10px 0;overflow:visible}.destinations-modal-actions{position:static;bottom:auto;margin:20px 0 0;padding:0;border:0;background:transparent}}
