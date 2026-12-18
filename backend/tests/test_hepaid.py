@@ -27,6 +27,29 @@ def test_list_banks_uses_hepaid_envelope_and_bearer_auth():
     assert provider.list_nigerian_banks() == [{"code": "035", "name": "Wema Bank"}]
 
 
+def test_resolve_account_sends_bank_and_account_and_normalizes_result():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/v1/banks/resolve"
+        assert request.url.params["currency"] == "NGN"
+        assert request.url.params["bankCode"] == "035"
+        assert request.url.params["accountNumber"] == "0123456789"
+        assert request.headers["Authorization"] == "Bearer hp_test_sk_unit"
+        return httpx.Response(200, json={"success": True, "data": {
+            "accountName": "ADA OBI", "accountNumber": "0123456789",
+            "bankName": "Wema Bank", "bankCode": "035",
+        }, "error": None})
+
+    provider = HePaidPaymentProvider(
+        "hp_test_sk_unit", base_url="https://example.test/v1",
+        transport_factory=lambda: httpx.MockTransport(handler),
+    )
+    assert provider.resolve_account(account_number="0123456789", bank_code="035") == {
+        "account_name": "ADA OBI", "account_number": "0123456789",
+        "bank_name": "Wema Bank", "bank_code": "035",
+    }
+
+
 def test_create_transfer_sends_reference_and_idempotency_key():
     expected_reference = HePaidPaymentProvider.transfer_reference("attempt-1")
 

@@ -5,6 +5,7 @@ import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Bell, ChevronLeft, Chevro
 import { EmptyState, ErrorBox, Field, Loading, PageHeader, StatusBadge } from "../components/common";
 import BrandLogo from "../components/BrandLogo";
 import { beneficiariesApi, paymentsApi, walletsApi } from "../services/api";
+import useHePaidAccountLookup, { accountLookupKey } from "../hooks/useHePaidAccountLookup";
 
 const PREVIEW_WALLETS = [
   { id: "trip", name: "Dec Trip Fund", category: "Vacation", balance: "₦220,000", target: "₦50,000", progress: 30, accent: "green" },
@@ -156,6 +157,11 @@ export function BeneficiariesPage() {
   const [form, setForm] = useState({
     display_name: "", beneficiary_type: "person", category: "", narration: "", provider: "hepaid", bank_name: "", bank_code: "", account_number: "",
   });
+  const { lookup: accountLookup, reset: resetAccountLookup, resolve: resolveAccount } = useHePaidAccountLookup();
+  const currentAccountKey = accountLookupKey(form.bank_code, form.account_number);
+  const verifiedAccount = accountLookup.key === currentAccountKey ? accountLookup.result : null;
+  const accountLookupError = accountLookup.key === currentAccountKey ? accountLookup.error : "";
+  const accountLookupLoading = accountLookup.key === currentAccountKey && accountLookup.loading;
 
   const load = useCallback(async () => {
     setError(null);
@@ -179,16 +185,24 @@ export function BeneficiariesPage() {
     return () => { cancelled = true; };
   }, [isReferencePreview]);
 
+  useEffect(() => {
+    if (isReferencePreview || !form.bank_code || form.account_number.length !== 10 || accountLookup.key === currentAccountKey) return undefined;
+    const timer = window.setTimeout(() => { void resolveAccount({ bank_code: form.bank_code.trim(), account_number: form.account_number.trim() }); }, 350);
+    return () => window.clearTimeout(timer);
+  }, [isReferencePreview, form.bank_code, form.account_number, accountLookup.key, currentAccountKey, resolveAccount]);
+
   async function onCreate(event) {
     event.preventDefault();
+    if (!verifiedAccount) return;
     setError(null);
     try {
       await beneficiariesApi.create({
         display_name: form.display_name,
         beneficiary_type: form.beneficiary_type,
         provider: form.provider,
-        payout_details: { bank_name: form.bank_name, bank_code: form.bank_code, account_number: form.account_number, category: form.category, narration: form.narration },
+        payout_details: { bank_name: verifiedAccount.bank_name || form.bank_name, bank_code: form.bank_code, account_number: form.account_number, account_name: verifiedAccount.account_name, category: form.category, narration: form.narration },
       });
+      resetAccountLookup();
       setForm({ display_name: "", beneficiary_type: "person", category: "", narration: "", provider: "hepaid", bank_name: "", bank_code: "", account_number: "" });
       await load();
     } catch (err) {
@@ -232,16 +246,22 @@ export function BeneficiariesPage() {
           </select>
         </Field>
         <Field label="Bank name">
-          {banksLoading ? <select className="input" disabled><option>Loading banks…</option></select> : banks.length ? <select className="input" required value={form.bank_code} onChange={(e) => { const bank = banks.find((item) => item.code === e.target.value); setForm((current) => ({ ...current, bank_code: e.target.value, bank_name: bank?.name || "" })); }}><option value="">Choose a bank</option>{banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}</select> : <input className="input" required value={form.bank_name} onChange={(e) => setForm((current) => ({ ...current, bank_name: e.target.value }))} placeholder="e.g. Zenith Bank PLC" />}
+          {banksLoading ? <select className="input" disabled><option>Loading banks…</option></select> : banks.length ? <select className="input" required value={form.bank_code} onChange={(e) => { resetAccountLookup(); const bank = banks.find((item) => item.code === e.target.value); setForm((current) => ({ ...current, bank_code: e.target.value, bank_name: bank?.name || "" })); }}><option value="">Choose a bank</option>{banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}</select> : <input className="input" required value={form.bank_name} onChange={(e) => { resetAccountLookup(); setForm((current) => ({ ...current, bank_name: e.target.value })); }} placeholder="e.g. Zenith Bank PLC" />}
         </Field>
-        {!banksLoading && banks.length === 0 ? <Field label="Bank code"><input className="input" required value={form.bank_code} onChange={(e) => setForm((current) => ({ ...current, bank_code: e.target.value }))} placeholder="e.g. 058" />{banksError ? <small className="text-neutral-500">Bank list unavailable; enter the bank code manually.</small> : null}</Field> : null}
+        {!banksLoading && banks.length === 0 ? <Field label="Bank code"><input className="input" required value={form.bank_code} onChange={(e) => { resetAccountLookup(); setForm((current) => ({ ...current, bank_code: e.target.value })); }} placeholder="e.g. 058" />{banksError ? <small className="text-neutral-500">Bank list unavailable; enter the bank code manually.</small> : null}</Field> : null}
         <Field label="Account number (10 digits)">
-          <input className="input" required minLength={10} maxLength={10} pattern="[0-9]{10}" value={form.account_number} onChange={(e) => setForm((current) => ({ ...current, account_number: e.target.value.replace(/\D/g, "").slice(0, 10) }))} inputMode="numeric" autoComplete="off" />
+          <input className="input" required minLength={10} maxLength={10} pattern="[0-9]{10}" value={form.account_number} onChange={(e) => { resetAccountLookup(); setForm((current) => ({ ...current, account_number: e.target.value.replace(/\D/g, "").slice(0, 10) })); }} inputMode="numeric" autoComplete="off" />
         </Field>
+        <div className="beneficiary-account-verification md:col-span-2">
+          <button type="button" className="destination-verify-button" disabled={!form.bank_code || form.account_number.length !== 10 || accountLookupLoading} onClick={() => resolveAccount({ bank_code: form.bank_code.trim(), account_number: form.account_number.trim() })}>{accountLookupLoading ? "Verifying account…" : verifiedAccount ? "Verify again" : "Verify account"}</button>
+          {accountLookupError ? <p className="destination-lookup-message is-error" role="alert">{accountLookupError}</p> : null}
+          {accountLookupLoading ? <p className="destination-lookup-hint" role="status">Looking up the account name…</p> : null}
+          {verifiedAccount ? <div className="destination-lookup-message is-success" role="status"><strong>Account verified</strong><span>Account holder: {verifiedAccount.account_name}</span><span>Bank: {verifiedAccount.bank_name || form.bank_name || banks.find((bank) => bank.code === form.bank_code)?.name || form.bank_code}</span></div> : !accountLookupLoading ? <small className="destination-lookup-hint">Enter a bank and 10-digit account number; the account name will be looked up automatically.</small> : null}
+        </div>
         <Field label="Payment narration / reference note (optional)">
           <input className="input" maxLength={300} value={form.narration} onChange={(e) => setForm((current) => ({ ...current, narration: e.target.value }))} placeholder="e.g. Monthly support" />
         </Field>
-        <button className="btn-primary md:col-span-2" disabled={banksLoading}>Add beneficiary</button>
+        <button className="btn-primary md:col-span-2" disabled={banksLoading || !verifiedAccount}>Add beneficiary</button>
       </form>
       {!items ? <Loading /> : items.length === 0 ? <EmptyState message="No beneficiaries yet — add your first recipient above." /> : (
         <ul className="space-y-3">

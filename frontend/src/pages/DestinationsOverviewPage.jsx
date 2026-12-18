@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { ErrorBox, Loading, StatusBadge } from "../components/common";
 import { beneficiariesApi, paymentsApi, walletsApi } from "../services/api";
 import { formatDateTime } from "../utils/format";
+import useHePaidAccountLookup, { accountLookupKey } from "../hooks/useHePaidAccountLookup";
 
 const TYPES = ["Wallet", "Beneficiary"];
 const FILTERS = ["All", "Active", "Paused"];
@@ -31,6 +32,11 @@ export default function DestinationsOverviewPage() {
   const [banksError, setBanksError] = useState(null);
   const [form, setForm] = useState({ name: "", beneficiary_type: "person", category: "", narration: "", bank_name: "", bank_code: "", account_number: "" });
   const [selected, setSelected] = useState({});
+  const { lookup: accountLookup, reset: resetAccountLookup, resolve: resolveAccount } = useHePaidAccountLookup();
+  const currentAccountKey = accountLookupKey(form.bank_code, form.account_number);
+  const verifiedAccount = accountLookup.key === currentAccountKey ? accountLookup.result : null;
+  const accountLookupError = accountLookup.key === currentAccountKey ? accountLookup.error : "";
+  const accountLookupLoading = accountLookup.key === currentAccountKey && accountLookup.loading;
 
   const load = useCallback(async () => {
     setError(null);
@@ -59,6 +65,11 @@ export default function DestinationsOverviewPage() {
 
   useEffect(() => { load(); void loadBanks(); }, [load, loadBanks]);
   useEffect(() => {
+    if (modal?.type !== "create" || modal.kind !== "Beneficiary" || !form.bank_code || form.account_number.length !== 10 || accountLookup.key === currentAccountKey) return undefined;
+    const timer = window.setTimeout(() => { void resolveAccount({ bank_code: form.bank_code.trim(), account_number: form.account_number.trim() }); }, 350);
+    return () => window.clearTimeout(timer);
+  }, [modal?.type, modal?.kind, form.bank_code, form.account_number, accountLookup.key, currentAccountKey, resolveAccount]);
+  useEffect(() => {
     if (!modal) return undefined;
     const onKeyDown = (event) => { if (event.key === "Escape") setModal(null); };
     const previousOverflow = document.body.style.overflow;
@@ -85,6 +96,7 @@ export default function DestinationsOverviewPage() {
   const allVisibleSelected = rows.length > 0 && rows.every((item) => selected[item.id]);
 
   function startCreate() {
+    resetAccountLookup();
     setForm({ name: "", beneficiary_type: "person", category: "", narration: "", bank_name: "", bank_code: "", account_number: "" });
     setModal({ type: "create", kind: tab });
     if (tab === "Beneficiary") void loadBanks();
@@ -92,6 +104,7 @@ export default function DestinationsOverviewPage() {
 
   async function submitForm(event) {
     event.preventDefault();
+    if (modal?.type === "create" && modal.kind === "Beneficiary" && !verifiedAccount) return;
     setSaving(true);
     setError(null);
     try {
@@ -100,7 +113,7 @@ export default function DestinationsOverviewPage() {
           display_name: form.name.trim(),
           beneficiary_type: form.beneficiary_type,
           provider: "hepaid",
-          payout_details: { bank_name: form.bank_name.trim(), bank_code: form.bank_code.trim(), account_number: form.account_number.trim(), category: form.category, narration: form.narration.trim() },
+          payout_details: { bank_name: (verifiedAccount.bank_name || form.bank_name).trim(), bank_code: form.bank_code.trim(), account_number: form.account_number.trim(), account_name: verifiedAccount.account_name, category: form.category, narration: form.narration.trim() },
         });
       } else if (modal?.type === "create") {
         await walletsApi.create({ name: form.name.trim(), currency: "NGN" });
@@ -119,6 +132,7 @@ export default function DestinationsOverviewPage() {
   }
 
   function startEdit(item) {
+    resetAccountLookup();
     setForm({ name: item.display_name || item.name || "", beneficiary_type: item.beneficiary_type || "person", bank_name: bankNameFor(item) || "", bank_code: item.bank_code || "", account_number: "" });
     setModal({ type: "edit", kind: tab, item });
   }
@@ -135,6 +149,7 @@ export default function DestinationsOverviewPage() {
       } else {
         await beneficiariesApi.update(item.id, { status: "active" });
       }
+      setFilter("Active");
       await load();
     } catch (err) {
       setError(err);
@@ -234,16 +249,20 @@ export default function DestinationsOverviewPage() {
               <label htmlFor="destination-category">Category</label><select id="destination-category" required value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}><option value="">Choose a category</option><option>Emergency</option><option>Food &amp; Drinks</option><option>Family Support</option><option>Housing</option><option>Education</option><option>Other</option></select>
               <label htmlFor="destination-narration">Payment narration / reference note (optional)</label><textarea id="destination-narration" maxLength={300} value={form.narration} onChange={(event) => setForm((current) => ({ ...current, narration: event.target.value }))} placeholder="Add a note for this recipient"/>
               <label htmlFor="destination-bank-name">Bank Name</label>
-              {banksLoading ? <select id="destination-bank-name" disabled><option>Loading banks…</option></select> : banks.length ? <select id="destination-bank-name" required value={form.bank_code} onChange={(event) => { const bank = banks.find((item) => item.code === event.target.value); setForm((current) => ({ ...current, bank_code: event.target.value, bank_name: bank?.name || "" })); }}><option value="">Choose a bank</option>{banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}</select> : <>
-                <input id="destination-bank-name" required value={form.bank_name} onChange={(event) => setForm((current) => ({ ...current, bank_name: event.target.value }))} placeholder="e.g. Zenith Bank PLC"/>
-                <label htmlFor="destination-bank-code">Bank code</label><input id="destination-bank-code" required value={form.bank_code} onChange={(event) => setForm((current) => ({ ...current, bank_code: event.target.value }))} placeholder="Bank code"/>
+              {banksLoading ? <select id="destination-bank-name" disabled><option>Loading banks…</option></select> : banks.length ? <select id="destination-bank-name" required value={form.bank_code} onChange={(event) => { resetAccountLookup(); const bank = banks.find((item) => item.code === event.target.value); setForm((current) => ({ ...current, bank_code: event.target.value, bank_name: bank?.name || "" })); }}><option value="">Choose a bank</option>{banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}</select> : <>
+                <input id="destination-bank-name" required value={form.bank_name} onChange={(event) => { resetAccountLookup(); setForm((current) => ({ ...current, bank_name: event.target.value })); }} placeholder="e.g. Zenith Bank PLC"/>
+                <label htmlFor="destination-bank-code">Bank code</label><input id="destination-bank-code" required value={form.bank_code} onChange={(event) => { resetAccountLookup(); setForm((current) => ({ ...current, bank_code: event.target.value })); }} placeholder="Bank code"/>
                 {banksError ? <small className="destination-bank-error">Bank directory unavailable: {banksError} Enter the bank name and code manually.</small> : null}
               </>}
-              <label htmlFor="destination-account-number">Account number (10 digits)</label><input id="destination-account-number" required minLength={10} maxLength={10} pattern="[0-9]{10}" inputMode="numeric" autoComplete="off" value={form.account_number} onChange={(event) => setForm((current) => ({ ...current, account_number: event.target.value.replace(/\D/g, "").slice(0, 10) }))} placeholder="Enter account number"/>
+              <label htmlFor="destination-account-number">Account number (10 digits)</label><input id="destination-account-number" required minLength={10} maxLength={10} pattern="[0-9]{10}" inputMode="numeric" autoComplete="off" value={form.account_number} onChange={(event) => { resetAccountLookup(); setForm((current) => ({ ...current, account_number: event.target.value.replace(/\D/g, "").slice(0, 10) })); }} placeholder="Enter account number"/>
+              <button type="button" className="destination-verify-button" disabled={!form.bank_code || form.account_number.length !== 10 || accountLookupLoading} onClick={() => resolveAccount({ bank_code: form.bank_code.trim(), account_number: form.account_number.trim() })}>{accountLookupLoading ? "Verifying account…" : verifiedAccount ? "Verify again" : "Verify account"}</button>
+              {accountLookupError ? <p className="destination-lookup-message is-error" role="alert">{accountLookupError}</p> : null}
+              {accountLookupLoading ? <p className="destination-lookup-hint" role="status">Looking up the account name…</p> : null}
+              {verifiedAccount ? <div className="destination-lookup-message is-success" role="status"><strong>Account verified</strong><span>Account holder: {verifiedAccount.account_name}</span><span>Bank: {verifiedAccount.bank_name || form.bank_name || banks.find((bank) => bank.code === form.bank_code)?.name || form.bank_code}</span></div> : !accountLookupLoading ? <small className="destination-lookup-hint">Enter a bank and 10-digit account number; the account name will be looked up automatically.</small> : null}
             </> : <p>Bank and payout details remain encrypted and are not editable from this screen.</p>}
           </> : modal.type === "create" ? <p>Your wallet will be available to select when setting up split rules.</p> : null}
           </div>
-          <div className="destinations-modal-actions"><button type="button" className="destinations-cancel" onClick={() => setModal(null)}>Cancel</button><button className="destinations-create" type="submit" disabled={saving || (modal.type === "create" && modal.kind === "Beneficiary" && banksLoading)}>{saving ? "Saving…" : modal.type === "create" ? (modal.kind === "Wallet" ? "Create wallet" : "Add beneficiary") : "Save changes"}</button></div>
+          <div className="destinations-modal-actions"><button type="button" className="destinations-cancel" onClick={() => setModal(null)}>Cancel</button><button className="destinations-create" type="submit" disabled={saving || (modal.type === "create" && modal.kind === "Beneficiary" && (banksLoading || !verifiedAccount))}>{saving ? "Saving…" : modal.type === "create" ? (modal.kind === "Wallet" ? "Create wallet" : "Add beneficiary") : "Save changes"}</button></div>
         </form>}
       </div> : null}
     </div>
