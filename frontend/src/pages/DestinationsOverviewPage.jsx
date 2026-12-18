@@ -61,8 +61,13 @@ export default function DestinationsOverviewPage() {
   useEffect(() => {
     if (!modal) return undefined;
     const onKeyDown = (event) => { if (event.key === "Escape") setModal(null); };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [modal]);
 
   const list = tab === "Wallet" ? wallets : beneficiaries;

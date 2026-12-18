@@ -528,3 +528,9 @@ body:has(.setup-complete-viewport){overflow:hidden}
 .destinations-modal-form .destinations-modal-actions{flex:0 0 auto;position:static;bottom:auto;z-index:auto;margin:12px 0 0;padding:12px 0 0;border-top:1px solid #edf0f2;background:#fff}
 .destinations-modal-form .destinations-modal-actions button{min-height:36px}
 @media(max-width:520px){.destinations-modal-backdrop{align-items:center;padding:10px}.destinations-modal-form{max-height:calc(100dvh - 20px);margin:0;padding:18px}.destinations-modal-content{padding-right:4px}.destinations-modal-form .destinations-modal-actions{position:static;margin:10px 0 0;padding:10px 0 0;border-top:1px solid #edf0f2}}
+
+/* Explicitly cap the scroll pane so long beneficiary forms cannot escape the dialog. */
+.destinations-modal-backdrop{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;overscroll-behavior:none}
+.destinations-modal-form{width:min(440px,100%);max-height:calc(100dvh - 32px)}
+.destinations-modal-content{flex:0 1 auto;max-height:max(80px,calc(100dvh - 220px));min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bcc8d1 transparent}
+@media(max-width:520px){.destinations-modal-backdrop{padding:10px}.destinations-modal-form{max-height:calc(100dvh - 20px)}.destinations-modal-content{max-height:max(80px,calc(100dvh - 205px))}}
